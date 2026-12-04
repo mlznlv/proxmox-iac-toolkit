@@ -1,7 +1,7 @@
 # Proxmox IaC Toolkit
 
-Reusable OpenTofu modules and Ansible roles for Proxmox VE homelabs, composed from a separate
-consumer repository. Public source contains reusable code and fictional examples; your
+Reusable OpenTofu modules and Ansible roles for Proxmox VE, composed from a separate consumer
+repository. Public source contains reusable code and fictional examples; your
 repository holds deployment configuration.
 
 The toolkit is at an early pre-release stage. Read the [compatibility
