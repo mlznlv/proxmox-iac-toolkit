@@ -10,8 +10,14 @@
 # A deliberate asymmetry is recorded as such below: generated working data is
 # ignored but remains writable, because tools legitimately produce it.
 #
+#
+# .claude is optional: when it is entirely absent, only the Git decisions are
+# asserted and each hook decision is reported as skipped. When any of it is
+# present, the hook must work.
+#
 # Usage: scripts/check-publication-safety-patterns.sh
-# Requires: git, and the jq declared in .tool-versions, which the hook needs too.
+# Requires: git, and, when .claude is present, the jq declared in .tool-versions,
+# which the hook needs too.
 
 set -euo pipefail
 
@@ -19,13 +25,51 @@ cd "$(git rev-parse --show-toplevel)"
 
 hook=.claude/hooks/block-unsafe-writes.sh
 
-if ! command -v jq >/dev/null 2>&1; then
-  echo "jq is required: ${hook} depends on it." >&2
-  exit 2
+# -L as well as -e, so that a dangling .claude symlink counts as present.
+if [ -e .claude ] || [ -L .claude ]; then
+  hook_mode=yes
+  if [ ! -f "$hook" ] || [ -L "$hook" ] || [ ! -x "$hook" ]; then
+    echo ".claude is present, so ${hook} must be a regular executable file." >&2
+    exit 2
+  fi
+  if ! command -v jq >/dev/null 2>&1; then
+    echo "jq is required: ${hook} depends on it." >&2
+    exit 2
+  fi
+else
+  hook_mode=no
 fi
 
 checks=0
 failures=0
+
+# Sets got_hook to denied or allowed, or to error with a diagnostic on stderr.
+# No output means allowed; any other output must be one PreToolUse decision.
+run_hook() {
+  local path=$1 output decision status=0
+
+  got_hook=error
+  output=$("$hook" <<<"$(printf '{"tool_input":{"file_path":"%s"}}' "$path")") || status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "${hook} exited with status ${status} for ${path}" >&2
+    return
+  fi
+  if [ -z "$output" ]; then
+    got_hook=allowed
+    return
+  fi
+  if ! decision=$(jq -ers '
+    select(length == 1) | .[0].hookSpecificOutput
+    | select(.hookEventName == "PreToolUse") | .permissionDecision
+    | select(. == "deny" or . == "allow")' <<<"$output" 2>/dev/null); then
+    echo "${hook} produced invalid output for ${path}" >&2
+    return
+  fi
+  case "$decision" in
+    deny) got_hook=denied ;;
+    allow) got_hook=allowed ;;
+  esac
+}
 
 # check <path> <ignored|tracked> <denied|allowed>
 check() {
@@ -33,15 +77,15 @@ check() {
 
   if git check-ignore --quiet -- "$path"; then got_git=ignored; else got_git=tracked; fi
 
-  case "$(printf '{"tool_input":{"file_path":"%s"}}' "$path" \
-    | "$hook" \
-    | jq -r '.hookSpecificOutput.permissionDecision // "allow"')" in
-    deny) got_hook=denied ;;
-    *) got_hook=allowed ;;
-  esac
+  if [ "$hook_mode" = yes ]; then
+    run_hook "$path"
+  else
+    got_hook=skipped
+  fi
 
   checks=$((checks + 1))
-  if [ "$got_git" = "$want_git" ] && [ "$got_hook" = "$want_hook" ]; then
+  if [ "$got_git" = "$want_git" ] \
+    && { [ "$hook_mode" = no ] || [ "$got_hook" = "$want_hook" ]; }; then
     status=ok
   else
     status=FAIL
@@ -136,6 +180,9 @@ check ".claude/worktrees/fictional/README.md"      ignored allowed
 check ".remember/now.md"                           ignored allowed
 
 echo
+if [ "$hook_mode" = no ]; then
+  echo "hook=skipped: .claude is absent, so only Git ignore decisions were checked."
+fi
 if [ "$failures" -eq 0 ]; then
   echo "${checks} checks, 0 failures."
 else
