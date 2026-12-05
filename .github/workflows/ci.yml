@@ -77,10 +77,10 @@ jobs:
       - name: Install the declared toolchain
         uses: ./.github/actions/install-toolchain
 
-      - name: Audit workflows and check publication safety
+      - name: Audit workflows and dependencies, and check publication safety
         run: |
           task validate:workflow-audit validate:public-safety \
-            validate:safety-patterns validate:secrets
+            validate:safety-patterns validate:secrets validate:dependency-audit
 
   components:
     name: Components

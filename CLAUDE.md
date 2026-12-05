@@ -15,7 +15,8 @@ durable decisions.
   changes, use a focused failing regression where useful; for documentation,
   verify links, semantic coverage and relevant repository checks.
 - Report fresh evidence and limitations using
-  [validation-evidence](.claude/skills/validation-evidence/SKILL.md).
+  [validation-evidence](.claude/skills/validation-evidence/SKILL.md) and the
+  [verification checkpoint](CONTRIBUTING.md#verification-checkpoint).
 
 ## Optional configuration
 

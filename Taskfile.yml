@@ -55,8 +55,8 @@ tasks:
   validate:
     desc: Run every local validation check. Leaves tracked content unchanged; stops at the first failure.
     cmds:
-      # Ordered cheapest and most local first, so the three checks that need
-      # network access run last.
+      # Ordered cheapest and most local first, with the network-dependent
+      # component, audit, and link checks toward the end.
       - task: validate:whitespace
       - task: validate:python-lock
       - task: validate:markdown
@@ -72,6 +72,7 @@ tasks:
       - task: validate:tofu
       - task: validate:composition
       - task: validate:example
+      - task: validate:dependency-audit
       - task: validate:links
 
   validate:whitespace:
@@ -154,6 +155,11 @@ tasks:
     desc: 'Security: scan repository history for secrets.'
     cmds:
       - gitleaks git --redact --verbose .
+
+  validate:dependency-audit:
+    desc: 'Security: audit the Python lock for known vulnerabilities. Needs public network access.'
+    cmds:
+      - uvx --python 3.13 --from pip-audit==2.10.1 pip-audit --strict --disable-pip --require-hashes --requirement requirements-dev.lock
 
   validate:ansible:
     desc: 'Components: check the Ansible role, its fixture play, and its declared contract.'

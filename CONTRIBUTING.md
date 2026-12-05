@@ -63,7 +63,7 @@ prefix. A host virtual environment bind-mounted into a different-platform contai
 but be unusable.
 
 The checks cover whitespace, lock consistency, Markdown/links, YAML/schemas, workflows,
-publication safety, secret history, the optional stop hook, modules, the role, inventory
+publication safety, secret history, Python dependency vulnerabilities, the optional stop hook, modules, the role, inventory
 composition and the consumer example. File checks use the Git index rather than walking caches
 or scratch files, so a local run checks exactly what a CI checkout holds. The whitespace task
 checks committed `HEAD`; also run `git diff --check` and `git diff --cached --check` while
@@ -71,7 +71,7 @@ editing.
 
 Validation leaves tracked content unchanged. Provider initialization writes ignored
 `.terraform/` directories; the example check uses a temporary checkout fixture. Provider
-downloads and external links need public network access. Ansible lint's warning about this
+downloads, the dependency audit and external links need public network access. Ansible lint's warning about this
 repository's different yamllint settings is expected; the separate YAML check owns that
 configuration.
 
@@ -80,6 +80,14 @@ not reuse old counts. Diagnose the failing check before changing anything; retry
 network failure once and report it separately.
 [Compatibility](docs/compatibility.md#current-evidence-level) defines what these checks
 establish. Never describe them as live infrastructure validation.
+
+### Verification checkpoint
+
+Before review, record for the exact commit SHA: commands and results; lint, test and
+end-to-end or component evidence; the secret/publication leak scan; the dependency
+vulnerability audit; release evidence that changed pins are the latest supported stable
+versions, with source and date checked; and limits, including anything not run. Static, mocked
+or modeled results are not live evidence.
 
 ### Module consumption compatibility evidence
 
