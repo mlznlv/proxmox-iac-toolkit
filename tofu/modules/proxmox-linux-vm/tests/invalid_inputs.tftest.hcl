@@ -275,6 +275,26 @@ run "a_fractional_cpu_core_count_is_rejected" {
   expect_failures = [var.cpu_cores]
 }
 
+run "a_blank_cpu_type_is_rejected" {
+  command = plan
+
+  variables {
+    cpu_type = ""
+  }
+
+  expect_failures = [var.cpu_type]
+}
+
+run "a_cpu_type_containing_whitespace_is_rejected" {
+  command = plan
+
+  variables {
+    cpu_type = "x86-64 v2"
+  }
+
+  expect_failures = [var.cpu_type]
+}
+
 run "a_memory_size_of_zero_is_rejected" {
   command = plan
 

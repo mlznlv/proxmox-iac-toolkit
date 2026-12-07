@@ -83,6 +83,7 @@ Optional:
 | Name | Type | Default | Description |
 | --- | --- | --- | --- |
 | `vm_id` | `number` | `null` | VM identifier. Proxmox assigns the next free one when this is null. |
+| `cpu_type` | `string` | `null` | Proxmox-supported CPU model name. Null uses the provider default, `qemu64`. Applying a different model can restart a running VM. |
 | `guest_agent_enabled` | `bool` | `true` | Whether to attach the guest-agent channel. Off produces a VM where the agent cannot run. |
 | `stop_on_destroy` | `bool` | `true` | Whether destroy stops the VM instead of asking the guest to shut down. |
 | `ssh_port` | `number` | `22` | Port published in the `connection` output. Metadata only. |
