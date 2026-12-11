@@ -27,6 +27,24 @@ variables {
   ssh_public_keys   = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKu7iWiqXXbTjQ5L37P+Vj0mDlDWxowFsZGNXHHLWv91 fictional@example.invalid"]
 }
 
+run "a_named_cpu_type_reaches_the_provider_without_changing_cores" {
+  command = plan
+
+  variables {
+    cpu_type = "x86-64-v2-AES"
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_vm.this.cpu[0].type == "x86-64-v2-AES"
+    error_message = "An explicit cpu_type must reach the provider resource."
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_vm.this.cpu[0].cores == var.cpu_cores
+    error_message = "Setting cpu_type must not change the CPU core count."
+  }
+}
+
 run "destroy_can_be_asked_to_shut_the_guest_down_instead" {
   command = plan
 

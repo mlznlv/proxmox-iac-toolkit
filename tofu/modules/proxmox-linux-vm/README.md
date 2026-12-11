@@ -83,6 +83,7 @@ Optional:
 | Name | Type | Default | Description |
 | --- | --- | --- | --- |
 | `vm_id` | `number` | `null` | VM identifier. Proxmox assigns the next free one when this is null. |
+| `cpu_type` | `string` | `null` | Proxmox-supported CPU model name. Null uses the provider default, `qemu64`. Applying a different model can restart a running VM. |
 | `guest_agent_enabled` | `bool` | `true` | Whether to attach the guest-agent channel. Off produces a VM where the agent cannot run. |
 | `stop_on_destroy` | `bool` | `true` | Whether destroy stops the VM instead of asking the guest to shut down. |
 | `ssh_port` | `number` | `22` | Port published in the `connection` output. Metadata only. |
@@ -369,6 +370,7 @@ requiring provider/Architecture review.
 | Add/change/remove primary IPv6 or change DNS | In-place, with only `initialization` changing for an IPv6-only change; initialization consequences below |
 | Declare or change the DNS search domain | In-place, with only the DNS `domain` in `initialization` changing; initialization consequences below. Removal is unsupported; see [DNS search domain](#dns-search-domain) |
 | First plan for a VM created before keys were trimmed, where what it holds differs from the trimmed keys | One in-place update changing only `keys`, then no change; reboot and possible new cloud-init instance as in [Bootstrap SSH keys](#bootstrap-ssh-keys) |
+| Change `cpu_type`, including removing it, which returns to `qemu64` | In-place, with only the CPU model changing; a running VM is restarted to apply it |
 | Change only connection host/port | Output only; no infrastructure change |
 | Change source template | Replacement destroys the VM and its disks |
 

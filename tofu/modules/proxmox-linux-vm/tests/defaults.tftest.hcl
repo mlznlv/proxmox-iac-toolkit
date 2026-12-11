@@ -242,3 +242,17 @@ run "the_primary_mac_address_is_left_to_proxmox_by_default" {
     error_message = "With no network_mac_address, the primary network device's MAC address must be left unset."
   }
 }
+
+run "an_omitted_cpu_type_is_left_to_the_provider_default" {
+  command = plan
+
+  assert {
+    condition     = var.cpu_type == null
+    error_message = "cpu_type must default to null so existing consumers keep the provider default."
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_vm.this.cpu[0].type == null
+    error_message = "An omitted cpu_type must not be sent to the provider."
+  }
+}

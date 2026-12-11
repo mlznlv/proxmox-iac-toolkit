@@ -52,6 +52,17 @@ variable "cpu_cores" {
   }
 }
 
+variable "cpu_type" {
+  description = "Proxmox CPU model for the VM. Null keeps the provider default, qemu64."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.cpu_type == null || can(regex("^[a-zA-Z0-9][a-zA-Z0-9._-]*$", var.cpu_type))
+    error_message = "The cpu_type must be null or a non-empty CPU model name that starts with an ASCII letter or digit and contains only ASCII letters, digits, dots, underscores, and dashes."
+  }
+}
+
 variable "memory_mib" {
   description = "Dedicated memory to give the VM, in MiB."
   type        = number
