@@ -2,8 +2,12 @@
 # v0.111.1. That build had no destroy or migration options and omitted root
 # filesystem replication from a create, which Proxmox treats as enabled.
 #
-# The provider is mocked, so these runs prove only what the module declares.
-# Mocks do not apply provider defaults and cannot show what a plan would change.
+# The provider is mocked, so these runs prove only what the module declares, and
+# that no input changes it. The assertions compare against literals by design:
+# a mock cannot apply provider defaults or show what a plan would change, so the
+# effective-behavior comparison lives in the real-provider plans recorded in
+# docs/compatibility.md. Not covered here: upstream changes to ipconfig removal,
+# template cloud-init files, taken-ID creation and VM ACPI shutdown.
 
 mock_provider "proxmox" {}
 
@@ -52,5 +56,25 @@ run "a_new_root_filesystem_keeps_replication_enabled" {
   assert {
     condition     = proxmox_virtual_environment_container.this.disk[0].replicate == true
     error_message = "A new root filesystem must keep the Proxmox default, replication enabled."
+  }
+}
+
+run "the_settings_do_not_follow_other_inputs" {
+  command = plan
+
+  variables {
+    node_name               = "another-fictional-node"
+    root_filesystem_size_gb = 32
+    datastore_id            = "another-fictional-datastore"
+  }
+
+  assert {
+    condition = (
+      proxmox_virtual_environment_container.this.purge_on_destroy == false &&
+      proxmox_virtual_environment_container.this.delete_unreferenced_disks_on_destroy == false &&
+      proxmox_virtual_environment_container.this.migrate == false &&
+      proxmox_virtual_environment_container.this.disk[0].replicate == true
+    )
+    error_message = "A node, size or datastore change must not alter the destroy, migration or replication settings."
   }
 }

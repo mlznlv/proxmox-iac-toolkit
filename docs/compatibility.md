@@ -123,18 +123,25 @@ recurring differences for a supported update block adoption pending Architecture
 ### Provider v0.125.2 upgrade
 
 [#151](https://github.com/mlznlv/proxmox-iac-toolkit/issues/151) tracks the move from v0.111.1.
-The decision is that a provider upgrade must not change behavior, so the container module
-declares what v0.111.1 did in effect:
+The decision is that a provider upgrade must not change behavior. The container module therefore
+declares what v0.111.1 did in effect, for the settings below. That covers only what the module can
+pin: the upstream changes listed further down are not preserved by any setting, and none of them
+was exercised on a Proxmox host.
 
 | Setting | Declared | Why |
 | --- | --- | --- |
 | `purge_on_destroy` | `false` | v0.111.1 sent no purge parameter, and Proxmox defaults it to off. v0.125.2 defaults it to on |
 | `delete_unreferenced_disks_on_destroy` | `false` | v0.111.1 sent no such parameter |
 | `migrate` | `false` | A node change stays the documented replacement |
-| `disk.replicate` | `true`, then ignored | v0.111.1 omitted the field on create, and [Proxmox treats omission as enabled](https://github.com/proxmox/pve-container/blob/44a1c931b6e66ce55b75e49b0daf0028d8426e88/src/PVE/LXC/Config.pm#L412-L417), although the provider's state read `false`. Declaring `false` would disable replication |
+| `disk.replicate` | `true`, then ignored | By source reading, v0.111.1 omitted the field on create, and [Proxmox treats omission as enabled](https://github.com/proxmox/pve-container/blob/44a1c931b6e66ce55b75e49b0daf0028d8426e88/src/PVE/LXC/Config.pm#L412-L417), although the provider's state read `false`. Declaring `false` would disable replication |
 
-Ignoring `disk.replicate` keeps an existing container's setting, whichever it is; v0.111.1 also
-sent `false` with a root filesystem resize, so existing containers can hold either value.
+Ignoring `disk.replicate` keeps an existing container's setting, whichever it is. By source
+reading, v0.111.1 omitted the field on create ([L2061-L2063](https://github.com/bpg/terraform-provider-proxmox/blob/b22fe919fc34476b232191b69c8907f0c1aa5bea/proxmoxtf/resource/container/container.go#L2061-L2063))
+but built its update request with `replicate` set to the declared value, `false`, whenever the
+disk block was updated ([L3660-L3683](https://github.com/bpg/terraform-provider-proxmox/blob/b22fe919fc34476b232191b69c8907f0c1aa5bea/proxmoxtf/resource/container/container.go#L3660-L3683)),
+so existing containers can hold either value. These are claims about provider source and a
+modeled plan. No request sent by either build was captured, so the
+wire-level behavior is unverified.
 Changing replication or migration behavior needs its own owner-scoped issue.
 
 Checked on 2026-12-11 with OpenTofu 1.13.11 on `darwin_arm64`, comparing `main`
@@ -160,7 +167,8 @@ contacted a Proxmox VE, and no request sent by v0.125.2 was captured.
 
 The upstream [changelog](https://github.com/bpg/terraform-provider-proxmox/blob/v0.125.2/CHANGELOG.md)
 between v0.111.1 and v0.125.2 also lists these changes to behavior the modules rely on. The module settings above address the
-first, second and fifth; the others were read, not exercised, and are accepted unverified:
+first, second and fifth; the others were read, not exercised, and are accepted unverified. The mock tests cannot cover them
+either, because a mocked provider runs none of the provider's create, clone, update or destroy logic:
 
 | Release | Upstream change | Why it matters here |
 | --- | --- | --- |
