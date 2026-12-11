@@ -117,6 +117,58 @@ planning and update/read paths under the [acceptance
 procedure](../CONTRIBUTING.md#component-evidence-requirements). Unexpected replacement or
 recurring differences for a supported update block adoption pending Architecture review.
 
+### Provider v0.125.2 candidate: assessed, not adopted
+
+[#151](https://github.com/mlznlv/proxmox-iac-toolkit/issues/151) tracks an upgrade to v0.125.2,
+source `531bba1d79ba5a0b3c88aed9f90c2504b81b4848`. The reviewed build, constraints and locks
+above are unchanged, and this assessment adds no support claim for the candidate.
+
+Checked on 2026-12-11 with OpenTofu 1.13.11 on `darwin_arm64`, against the modules of `main`
+`c72464c4ff8f2444e72daece3e6049eeb7f5e37d` and scratch copies that changed only the provider
+version and lock:
+
+| Check | v0.111.1 | v0.125.2 |
+| --- | --- | --- |
+| Module validation and mock tests | Valid; VM 171 and LXC 88 passed | Valid; VM 171 and LXC 88 passed |
+| VM and LXC resource schemas | Baseline, schema version 0 | Schema version 0; none removed or retyped. Attributes added, interface and IP-configuration limits raised, a `usb` limit added |
+| VM create plan | Baseline | Planned values identical |
+| LXC create plan | `disk.replicate=false`; no destroy options | `disk.replicate=true`, `purge_on_destroy=true`, `delete_unreferenced_disks_on_destroy=false` |
+| Unchanged VM over settled v0.111.1 state | `no-op` | `no-op` |
+| Unchanged LXC over settled v0.111.1 state | `no-op` | **`update`**: `disk.replicate` false to true, `purge_on_destroy` set to true, other new defaults |
+
+A scratch container module that set both destroy options to false and ignored changes to
+`disk[0].replicate` kept replication false and `purge_on_destroy` false for the existing state,
+and planned replication true for a new container. It still planned an in-place update that records
+the other new defaults. That configuration is a candidate treatment, not an accepted one.
+
+Plans ran with refresh disabled against an unreachable endpoint, and the prior state was modeled
+from the v0.111.1 plan until that build proposed no change. The mock tests pass on both builds
+because a mocked provider does not apply provider defaults, so they cannot detect the LXC
+difference. Nothing here applied, refreshed or contacted a Proxmox VE.
+[#151](https://github.com/mlznlv/proxmox-iac-toolkit/issues/151) holds the earlier request-level
+and modeled read-back comparisons, made mostly with v0.125.1.
+
+The upstream [changelog](https://github.com/bpg/terraform-provider-proxmox/blob/v0.125.2/CHANGELOG.md)
+between the two builds also lists these changes to behavior the modules rely on. They were read,
+not exercised, and each needs review before adoption:
+
+| Release | Upstream change | Why it matters here |
+| --- | --- | --- |
+| 0.113.0 | [LXC destroy purge options](https://github.com/bpg/terraform-provider-proxmox/issues/3049) | Source of the new destroy defaults |
+| 0.116.0 | [LXC migrates on a node change](https://github.com/bpg/terraform-provider-proxmox/issues/3104) | Node changes are documented as replacement |
+| 0.116.1 | [Removed cloud-init `ipconfig` entries are deleted](https://github.com/bpg/terraform-provider-proxmox/issues/3162) | Touches the retirement limit of [ADR 0014](decisions/0014-additional-attachment-retirement-lifecycle.md) |
+| 0.117.0 | [Template cloud-init custom files are cleared on clone](https://github.com/bpg/terraform-provider-proxmox/issues/3163) | Can change what a VM inherits from its template |
+| 0.122.0 | [LXC root filesystem replication defaults to true](https://github.com/bpg/terraform-provider-proxmox/issues/3276) | The plan difference above |
+| 0.124.0 | [Create and clone fail on a taken ID](https://github.com/bpg/terraform-provider-proxmox/issues/3357), marked breaking | Both modules accept a consumer-chosen ID |
+| 0.125.0 | [No LXC reboot for memory changes](https://github.com/bpg/terraform-provider-proxmox/commit/3a8cf2dab57ac2902735cd2672251d81c70c220e) | Changes documented disruption |
+| 0.125.1 | [VM shutdown is attempted when ACPI is enabled](https://github.com/bpg/terraform-provider-proxmox/issues/3374) | Can change destroy behavior with `stop_on_destroy=false` |
+
+Releases from this range are signed with a different key: v0.111.1 installs under key ID
+`F0582AD6AE97C188`, which upstream [reported expired on
+2026-09-09](https://github.com/bpg/terraform-provider-proxmox/issues/3086) before moving to a new
+key, and v0.125.2 installs under `0B3405B36193A495`. Adoption changes the committed lock hashes
+and the signing identity a consumer sees.
+
 ### VM DNS search domain
 
 [ADR 0019](decisions/0019-explicit-vm-dns-search-domain.md) adopts a required explicit
