@@ -7,6 +7,13 @@ resource "proxmox_virtual_environment_container" "this" {
   unprivileged  = true
   start_on_boot = true
 
+  # Declared so provider upgrades do not change behavior. Destroy removes the
+  # container only: no purge from backup, replication or HA configuration, and
+  # no removal of unreferenced disks. A node change replaces the container.
+  purge_on_destroy                     = false
+  delete_unreferenced_disks_on_destroy = false
+  migrate                              = false
+
   features {
     nesting = var.nesting_enabled
   }
@@ -22,6 +29,9 @@ resource "proxmox_virtual_environment_container" "this" {
   disk {
     datastore_id = var.datastore_id
     size         = var.root_filesystem_size_gb
+    # The Proxmox default, which applies to a new container. An existing
+    # container keeps its own setting; see ignore_changes below.
+    replicate = true
   }
 
   network_interface {
@@ -63,6 +73,13 @@ resource "proxmox_virtual_environment_container" "this" {
     # The provider treats bootstrap-key changes as replacement-forcing. Keys
     # are creation-time bootstrap only here; continuing key ownership belongs
     # to guest configuration.
-    ignore_changes = [initialization[0].user_account[0].keys]
+    #
+    # Replication is ignored because an existing container's setting is whatever
+    # Proxmox holds: provider v0.111.1 left it unset, which means enabled, on
+    # create and sent disabled with a root filesystem resize.
+    ignore_changes = [
+      initialization[0].user_account[0].keys,
+      disk[0].replicate,
+    ]
   }
 }

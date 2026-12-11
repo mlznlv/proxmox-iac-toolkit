@@ -8,6 +8,12 @@ This file records consumer-facing change. It does not restate platform targets o
 
 ### Changed
 
+- **Both modules require `bpg/proxmox` `~> 0.125.2`,** up from `~> 0.111.0`. The new releases are signed with a different upstream key, `0B3405B36193A495`. To migrate:
+  - Run `tofu init -upgrade` in your root and commit the new lock file.
+  - Plan with refresh on, which is the default, and read the plan before you apply it. A VM with unchanged inputs should show no change. A container should show one in-place update that only records settings the newer provider added, with `purge_on_destroy` false and `disk.replicate` unchanged. The next plan should show no change. Do not apply a plan that replaces a guest, turns `purge_on_destroy` on or changes `replicate`.
+  - Apply that update before you destroy or replace a container.
+  - The container module now declares what it did before: destroy removes the container only, a node change replaces it, and an existing root filesystem keeps its replication setting.
+  - Not everything upstream changed can be pinned. A container memory change no longer requests a reboot, and creating a guest with an ID already in use now fails. [Compatibility](docs/compatibility.md#provider-v01252-upgrade) lists the other upstream changes.
 - **Breaking: the `proxmox-linux-vm` module requires a DNS search domain.** The new `dns_search_domain` input has no default and takes one DNS name, such as `example.invalid`, which reaches the VM's cloud-init configuration unchanged. Until now the module declared none, so a clone kept its template's search domain, and a VM without one was given its node's. A configuration without the input now stops with `Missing required argument`, and a null, empty, whitespace, list, malformed or trailing-dot value, or a `name` and domain longer than 253 characters together, stops at plan with the module's message. Removing the domain later, or going back to the template's or node's, is not supported. To migrate:
   - Choose the domain before you move your pin, and add it to every call of the module. Nothing discovers the domain a VM has now, carries it over, or rewrites your configuration. To keep the one a VM uses today, look it up in its template's or node's configuration and declare it.
   - Plan and read the plan before you apply it explicitly. An existing VM should show `update in-place`, with only the DNS `domain` in `initialization` changing; a template's own domain, declared again, shows no change. Do not apply a plan that replaces the VM or changes anything else.

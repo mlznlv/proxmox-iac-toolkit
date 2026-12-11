@@ -86,14 +86,17 @@ evidence does not expand provider lifecycle or runtime claims. It qualifies only
 actually exercised at the recorded source, CLI and provider identities, not every version
 allowed by a constraint or future releases. The expired provider signing key of
 [#111](https://github.com/mlznlv/proxmox-iac-toolkit/issues/111) was fixed upstream by renewing
-the same key, so the locked v0.111.1 now installs without the expired-key warning with the
+the same key, so the then-locked v0.111.1 now installs without the expired-key warning with the
 committed locks unchanged; [the remediation
 record](https://github.com/mlznlv/proxmox-iac-toolkit/issues/111#issuecomment-6233138082) gives
 the signing provenance and acquisition runs.
 
 ## Provider lifecycle evidence
 
-The reviewed build is `bpg/proxmox` v0.111.1, source `b22fe919fc34476b232191b69c8907f0c1aa5bea`.
+The locked build is `bpg/proxmox` v0.125.2, source `531bba1d79ba5a0b3c88aed9f90c2504b81b4848`.
+The capability evidence in the table below was established with v0.111.1, source
+`b22fe919fc34476b232191b69c8907f0c1aa5bea`; the [upgrade record](#provider-v01252-upgrade) says
+what was repeated.
 The provider constraint is deliberately narrow: `bpg/proxmox` is pre-1.0, so a minor release may
 change behavior, and adopting one is a compatibility decision rather than an automatic upgrade.
 Repository locks pin validation; consumers select their own root locks. A merely allowed build
@@ -117,40 +120,47 @@ planning and update/read paths under the [acceptance
 procedure](../CONTRIBUTING.md#component-evidence-requirements). Unexpected replacement or
 recurring differences for a supported update block adoption pending Architecture review.
 
-### Provider v0.125.2 candidate: assessed, not adopted
+### Provider v0.125.2 upgrade
 
-[#151](https://github.com/mlznlv/proxmox-iac-toolkit/issues/151) tracks an upgrade to v0.125.2,
-source `531bba1d79ba5a0b3c88aed9f90c2504b81b4848`. The reviewed build, constraints and locks
-above are unchanged, and this assessment adds no support claim for the candidate.
+[#151](https://github.com/mlznlv/proxmox-iac-toolkit/issues/151) tracks the move from v0.111.1.
+The decision is that a provider upgrade must not change behavior, so the container module
+declares what v0.111.1 did in effect:
 
-Checked on 2026-12-11 with OpenTofu 1.13.11 on `darwin_arm64`, against the modules of `main`
-`c72464c4ff8f2444e72daece3e6049eeb7f5e37d` and scratch copies that changed only the provider
-version and lock:
-
-| Check | v0.111.1 | v0.125.2 |
+| Setting | Declared | Why |
 | --- | --- | --- |
-| Module validation and mock tests | Valid; VM 171 and LXC 88 passed | Valid; VM 171 and LXC 88 passed |
-| VM and LXC resource schemas | Baseline, schema version 0 | Schema version 0; none removed or retyped. Attributes added, interface and IP-configuration limits raised, a `usb` limit added |
-| VM create plan | Baseline | Planned values identical |
-| LXC create plan | `disk.replicate=false`; no destroy options | `disk.replicate=true`, `purge_on_destroy=true`, `delete_unreferenced_disks_on_destroy=false` |
-| Unchanged VM over settled v0.111.1 state | `no-op` | `no-op` |
-| Unchanged LXC over settled v0.111.1 state | `no-op` | **`update`**: `disk.replicate` false to true, `purge_on_destroy` set to true, other new defaults |
+| `purge_on_destroy` | `false` | v0.111.1 sent no purge parameter, and Proxmox defaults it to off. v0.125.2 defaults it to on |
+| `delete_unreferenced_disks_on_destroy` | `false` | v0.111.1 sent no such parameter |
+| `migrate` | `false` | A node change stays the documented replacement |
+| `disk.replicate` | `true`, then ignored | v0.111.1 omitted the field on create, and [Proxmox treats omission as enabled](https://github.com/proxmox/pve-container/blob/44a1c931b6e66ce55b75e49b0daf0028d8426e88/src/PVE/LXC/Config.pm#L412-L417), although the provider's state read `false`. Declaring `false` would disable replication |
 
-A scratch container module that set both destroy options to false and ignored changes to
-`disk[0].replicate` kept replication false and `purge_on_destroy` false for the existing state,
-and planned replication true for a new container. It still planned an in-place update that records
-the other new defaults. That configuration is a candidate treatment, not an accepted one.
+Ignoring `disk.replicate` keeps an existing container's setting, whichever it is; v0.111.1 also
+sent `false` with a root filesystem resize, so existing containers can hold either value.
+Changing replication or migration behavior needs its own owner-scoped issue.
 
-Plans ran with refresh disabled against an unreachable endpoint, and the prior state was modeled
-from the v0.111.1 plan until that build proposed no change. The mock tests pass on both builds
-because a mocked provider does not apply provider defaults, so they cannot detect the LXC
-difference. Nothing here applied, refreshed or contacted a Proxmox VE.
-[#151](https://github.com/mlznlv/proxmox-iac-toolkit/issues/151) holds the earlier request-level
-and modeled read-back comparisons, made mostly with v0.125.1.
+Checked on 2026-12-11 with OpenTofu 1.13.11 on `darwin_arm64`, comparing `main`
+`c72464c4ff8f2444e72daece3e6049eeb7f5e37d` on v0.111.1 with these modules on v0.125.2:
+
+| Check | Result |
+| --- | --- |
+| Resource schemas | Schema version 0 in both; nothing removed or retyped |
+| VM create; unchanged VM over settled v0.111.1 state | Same planned values; `no-op` |
+| New container | Replication enabled, both destroy options and `migrate` false |
+| Existing container, replication read as disabled or as enabled | One in-place update recording new provider attributes, replication unchanged; then `no-op` |
+| Root filesystem resize, either replication value | Only `disk.size` changes |
+| Node change, both builds | Replacement through `node_name` |
+| Counterexample: `replicate = false` declared | Disables it on an enabled or new container |
+| Counterexample: replication not ignored | Re-enables it on a disabled container |
+| Counterexample: unchanged `main` module on v0.125.2 | Turns `purge_on_destroy` on |
+
+Plans ran with refresh disabled against an unreachable endpoint, over state modeled from the
+v0.111.1 plan until that build proposed no change. The enabled-replication case edits that state
+to the value v0.125.2 reads from an omitted field. The mock tests cannot show these differences,
+because a mocked provider does not apply provider defaults. Nothing here applied, refreshed or
+contacted a Proxmox VE, and no request sent by v0.125.2 was captured.
 
 The upstream [changelog](https://github.com/bpg/terraform-provider-proxmox/blob/v0.125.2/CHANGELOG.md)
-between the two builds also lists these changes to behavior the modules rely on. They were read,
-not exercised, and each needs review before adoption:
+between v0.111.1 and v0.125.2 also lists these changes to behavior the modules rely on. The module settings above address the
+first, second and fifth; the others were read, not exercised, and are accepted unverified:
 
 | Release | Upstream change | Why it matters here |
 | --- | --- | --- |
@@ -166,7 +176,7 @@ not exercised, and each needs review before adoption:
 Releases from this range are signed with a different key: v0.111.1 installs under key ID
 `F0582AD6AE97C188`, which upstream [reported expired on
 2026-09-09](https://github.com/bpg/terraform-provider-proxmox/issues/3086) before moving to a new
-key, and v0.125.2 installs under `0B3405B36193A495`. Adoption changes the committed lock hashes
+key, and v0.125.2 installs under `0B3405B36193A495`. The upgrade changes the committed lock hashes
 and the signing identity a consumer sees.
 
 ### VM DNS search domain
@@ -180,7 +190,7 @@ decidable length limit, not just each input separately. DNS servers remain requi
 IPv4 static/DHCP, optional static IPv6, additional attachments and declared `connection`
 metadata retain their contracts.
 
-VM-specific source for locked v0.111.1 at `b22fe919fc34476b232191b69c8907f0c1aa5bea` and
+VM-specific source for then-locked v0.111.1 at `b22fe919fc34476b232191b69c8907f0c1aa5bea` and
 qemu-server at `14c0f871fa926e04eee090afae5d2d8670aa4a79` establishes independent template/node
 search-domain inheritance despite explicit nameservers, nonempty-domain request/read mapping and
 the absent empty-domain deletion path. The VM API accepts a string; neither that acceptance nor
@@ -194,7 +204,7 @@ acquires no lifecycle evidence until reviewed; upgrades must re-evaluate this ga
 
 The implementation's [exact-provider
 record](https://github.com/mlznlv/proxmox-iac-toolkit/pull/135#issuecomment-6244965948) used the
-locked v0.111.1 build, refresh disabled, and synthetic prior states, in static and DHCP modes
+then-locked v0.111.1 build, refresh disabled, and synthetic prior states, in static and DHCP modes
 and beside static IPv6 and an additional attachment. Creating a VM with a declared domain
 planned a create. Declaring one on a VM without its own, replacing one its template supplied,
 and changing one declared domain to another each planned an in-place update with no replacement
@@ -215,7 +225,7 @@ requirement is introduced.
 
 ### VM bootstrap SSH keys
 
-The locked v0.111.1 at `b22fe919fc34476b232191b69c8907f0c1aa5bea` joins the bootstrap keys with
+The then-locked v0.111.1 at `b22fe919fc34476b232191b69c8907f0c1aa5bea` joins the bootstrap keys with
 newlines when it sends them and, when it reads them back, trims whitespace from the ends of the
 joined value only and splits it on newlines, with no diff suppression; qemu-server at
 `14c0f871fa926e04eee090afae5d2d8670aa4a79` stores `sshkeys` as sent. Whitespace before the first

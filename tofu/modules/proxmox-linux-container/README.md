@@ -118,12 +118,22 @@ source, not live observations; see
 
 | Change | Plan and consequence |
 | --- | --- |
-| Bridge, IPv4 address/gateway, DNS, name, memory | In-place; provider requests reboot of a running container |
+| Bridge, IPv4 address/gateway, DNS, name | In-place; provider requests reboot of a running container |
+| Memory | In-place; upstream reports no reboot requested from provider v0.125.0 |
 | CPU cores | In-place; no reboot requested |
 | Root-filesystem growth | In-place resize; no reboot requested for size alone |
 | Template, datastore, node, identifier | Replacement destroys the container and root filesystem |
 | Bootstrap SSH keys | Ignored after creation; no resource change |
 | SSH port | Output only |
+
+The module fixes three provider settings, and has no input for them. Destroy removes the
+container only: it is not purged from backup, replication or HA configuration, and disks its
+configuration does not reference are kept. A node change replaces the container and never
+migrates it.
+
+Root filesystem replication is left as Proxmox holds it. A new container gets the Proxmox
+default, enabled, and later plans ignore the setting, so a resize or other update does not
+change what an operator chose.
 
 A matching assigned/supplied identifier, or removing its declaration while retaining that
 identifier, is not a change. Address/name updates change their corresponding outputs.
