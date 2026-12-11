@@ -274,7 +274,7 @@ keeps it as declared.
 
 ### Where the search-domain behaviour is evidenced
 
-All of the above is for the provider build this repository locks, `bpg/proxmox` v0.111.1, at
+All of the above was established with `bpg/proxmox` v0.111.1, the build then locked, at
 provider level. Credential-free plans made with that build, with refresh disabled, against
 synthetic prior states covered creating a VM with a declared domain, declaring one on a VM that
 had none and on one whose template gave it another, and changing one declared domain to another,
@@ -342,7 +342,7 @@ or edits state, and the guest's authorized keys after cloud-init stay yours to m
 
 ### Where the key behaviour is evidenced
 
-All of the above is for the provider build this repository locks, `bpg/proxmox` v0.111.1. The
+All of the above was established with `bpg/proxmox` v0.111.1, the build then locked. The
 plans were made with that build, with refresh disabled, against prior states written through a
 model of how it sends and reads back the keys and of Proxmox storing them as sent, and each
 update was planned again against its modelled read-back. The send and read paths, the reboot,

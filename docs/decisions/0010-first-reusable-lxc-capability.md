@@ -4,6 +4,8 @@
 
 Superseded by [ADR 0015](0015-first-lxc-lifecycle-and-dns-contract.md).
 
+Provider evidence note: the provider behavior cited here was read at `bpg/proxmox` v0.111.1. The repository now locks v0.125.2; [Compatibility](../compatibility.md#provider-v01252-upgrade) records what changed, including that a container memory change no longer requests a reboot from v0.125.0. The superseding [ADR 0015](0015-first-lxc-lifecycle-and-dns-contract.md) carries the same note.
+
 ## Context
 
 M6 requires reusable LXC support alongside the Linux VM capability. A container is not a VM with a different resource name. On the supported `bpg/proxmox` provider build, `v0.111.1` at revision `b22fe919fc34476b232191b69c8907f0c1aa5bea`, containers are a separate resource family whose lifecycle differs from the VM resource in ways that decide the public contract.

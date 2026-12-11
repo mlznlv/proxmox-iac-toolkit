@@ -4,6 +4,8 @@
 
 Accepted
 
+Provider evidence note: the source and tests cited here were read at `bpg/proxmox` v0.111.1. The repository now locks v0.125.2, and this ADR's evidence was not re-read against it; [Compatibility](../compatibility.md#provider-v01252-upgrade) records what that upgrade did and did not check. The decision is unchanged.
+
 ## Context
 
 M6 requires the smallest useful Proxmox expansion beyond the initial Linux VM slice. A consumer needs additional VM data disks, but the supported `bpg/proxmox` resource path does not currently establish safe reconciliation of an added managed disk with disks inherited from a clone template. In the exact locked provider source for `v0.111.1`, revision `b22fe919fc34476b232191b69c8907f0c1aa5bea`, the acceptance test for cloning with an additional disk is disabled because its expected inherited-disk size is missing. The alternative experimental cloned-VM resource uses a different ownership model, omits capabilities required by the existing slice, and requires VM recreation when replacing the established resource family.

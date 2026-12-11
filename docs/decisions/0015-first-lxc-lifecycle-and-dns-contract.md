@@ -6,6 +6,8 @@ Accepted
 
 Supersedes [ADR 0010](0010-first-reusable-lxc-capability.md). Its historical decision text is retained; this record carries forward the unchanged capability and replaces its shrink, post-create nesting, and incomplete DNS assumptions.
 
+Provider evidence note: the provider behavior cited here, including that a memory update reboots a running container, was read at `bpg/proxmox` v0.111.1. The repository now locks v0.125.2, and from v0.125.0 a container memory change no longer requests a reboot; [Compatibility](../compatibility.md#provider-v01252-upgrade) records this and the other changes. The decision text is unchanged.
+
 ## Context
 
 The implementation evidence gate for the first LXC capability exposed three gaps in ADR 0010. The reviewed implementation in [PR #107](https://github.com/mlznlv/proxmox-iac-toolkit/pull/107) was at commit `79fb02eadf9880358641ad7f5fa3dc3052a89b83`. It uses the supported `bpg/proxmox` line and locked v0.111.1 build, source revision `b22fe919fc34476b232191b69c8907f0c1aa5bea`. No provider upgrade is selected by this decision; executable constraints and locks remain authoritative.
