@@ -370,6 +370,7 @@ requiring provider/Architecture review.
 | Add/change/remove primary IPv6 or change DNS | In-place, with only `initialization` changing for an IPv6-only change; initialization consequences below |
 | Declare or change the DNS search domain | In-place, with only the DNS `domain` in `initialization` changing; initialization consequences below. Removal is unsupported; see [DNS search domain](#dns-search-domain) |
 | First plan for a VM created before keys were trimmed, where what it holds differs from the trimmed keys | One in-place update changing only `keys`, then no change; reboot and possible new cloud-init instance as in [Bootstrap SSH keys](#bootstrap-ssh-keys) |
+| Change `cpu_type`, including removing it, which returns to `qemu64` | In-place, with only the CPU model changing; a running VM is restarted to apply it |
 | Change only connection host/port | Output only; no infrastructure change |
 | Change source template | Replacement destroys the VM and its disks |
 
