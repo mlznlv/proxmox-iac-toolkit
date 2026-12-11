@@ -1298,3 +1298,43 @@ run "a_generated_name_and_domain_of_254_characters_is_rejected" {
 
   expect_failures = [proxmox_virtual_environment_vm.this]
 }
+
+run "a_cpu_type_with_flags_is_rejected" {
+  command = plan
+
+  variables {
+    cpu_type = "host,flags=+aes"
+  }
+
+  expect_failures = [var.cpu_type]
+}
+
+run "a_cpu_type_with_a_leading_dash_is_rejected" {
+  command = plan
+
+  variables {
+    cpu_type = "-host"
+  }
+
+  expect_failures = [var.cpu_type]
+}
+
+run "a_cpu_type_with_a_semicolon_is_rejected" {
+  command = plan
+
+  variables {
+    cpu_type = "host;qm"
+  }
+
+  expect_failures = [var.cpu_type]
+}
+
+run "a_cpu_type_with_non_ascii_characters_is_rejected" {
+  command = plan
+
+  variables {
+    cpu_type = "hóst"
+  }
+
+  expect_failures = [var.cpu_type]
+}
