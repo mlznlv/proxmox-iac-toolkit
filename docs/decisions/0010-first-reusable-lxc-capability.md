@@ -4,7 +4,7 @@
 
 Superseded by [ADR 0015](0015-first-lxc-lifecycle-and-dns-contract.md).
 
-Provider evidence note: the provider behavior cited here was read at `bpg/proxmox` v0.111.1. The repository now locks v0.125.2; [Compatibility](../compatibility.md#provider-v01252-upgrade) records what changed, including that a container memory change no longer requests a reboot from v0.125.0. The superseding [ADR 0015](0015-first-lxc-lifecycle-and-dns-contract.md) is unchanged by this note.
+Provider evidence note: the provider behavior cited here was read at `bpg/proxmox` v0.111.1. The repository now locks v0.125.2; [Compatibility](../compatibility.md#provider-v01252-upgrade) records what changed, including that a container memory change no longer requests a reboot from v0.125.0. The superseding [ADR 0015](0015-first-lxc-lifecycle-and-dns-contract.md) carries the same note.
 
 ## Context
 

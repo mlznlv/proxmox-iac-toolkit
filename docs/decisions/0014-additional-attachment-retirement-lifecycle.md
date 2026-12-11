@@ -4,6 +4,8 @@
 
 Accepted
 
+Provider evidence note: the retirement limit here was established on `bpg/proxmox` v0.111.1. The repository now locks v0.125.2, and from v0.116.1 removed cloud-init `ipconfig` entries are deleted, which may change that limit. It was read, not exercised; [Compatibility](../compatibility.md#provider-v01252-upgrade) records it. The decision text is unchanged.
+
 ## Context
 
 [ADR 0011](0011-multiple-vm-network-attachments.md) accepted ordered additional VM network attachments with optional static IPv4 configuration. Implementation evidence in [PR #102](https://github.com/mlznlv/proxmox-iac-toolkit/pull/102), reviewed under [Issue #103](https://github.com/mlznlv/proxmox-iac-toolkit/issues/103), against the exact locked `bpg/proxmox` build, v0.111.1 at revision `b22fe919fc34476b232191b69c8907f0c1aa5bea`, exposed a lifecycle property that the earlier source review did not make safe enough for a public convergence claim.
