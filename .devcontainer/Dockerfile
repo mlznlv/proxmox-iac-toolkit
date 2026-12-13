@@ -9,11 +9,11 @@
 # and it is absent from its own tool registry, so it cannot be declared as a
 # managed tool. It is pinned here by version and checksum instead.
 
-FROM mcr.microsoft.com/devcontainers/base:bookworm@sha256:86165cfc170e9b2aa8df90b847127eea97b08eb9987021e6e6ec6c3a96545d7c
+FROM mcr.microsoft.com/devcontainers/base:trixie@sha256:41ff7ce12ec45f2704f27a6e091831186ad922ec8112e6339425bfefdf5a70f9
 
-ARG MISE_VERSION=2026.8.15
-ARG MISE_SHA256_AMD64=e3682d90f777d9e5940922169961aec2f3a61ad78f34c73ebbba34dfd2bc179c
-ARG MISE_SHA256_ARM64=9c84ab84e4fc6cac8b66298ba13ab02eb630e100d86b2ab67b5bffdcb4c92c51
+ARG MISE_VERSION=2026.12.7
+ARG MISE_SHA256_AMD64=a2d323c21b4e5386fe556aef130f2268620ad0a2fc4c7aff664e4275868a749f
+ARG MISE_SHA256_ARM64=98442d0a565fbd25a8e1393e9a830c8f118215210713065668109bada9e507a4
 
 USER root
 

@@ -18,7 +18,7 @@
 # Ansible content in this repository. Collection dependencies are declared by
 # the milestone that introduces content needing them.
 
-ansible-core==2.21.3
-ansible-lint==26.8.0
-check-jsonschema==0.36.1
+ansible-core==2.22.1
+ansible-lint==26.11.1
+check-jsonschema==0.40.0
 yamllint==1.38.0
