@@ -159,7 +159,7 @@ tasks:
   validate:dependency-audit:
     desc: 'Security: audit the Python lock for known vulnerabilities. Needs public network access.'
     cmds:
-      - uvx --python 3.13 --from pip-audit==2.10.1 pip-audit --strict --disable-pip --require-hashes --requirement requirements-dev.lock
+      - uvx --python 3.15 --from pip-audit==2.10.1 pip-audit --strict --disable-pip --require-hashes --requirement requirements-dev.lock
 
   validate:ansible:
     desc: 'Components: check the Ansible role, its fixture play, and its declared contract.'

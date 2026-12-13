@@ -14,11 +14,15 @@ permissions:
 # tool versions, configuration and pass/fail semantics are shared rather than
 # restated here. Taskfile.yml defines them, CONTRIBUTING.md explains running
 # them, and every task wraps a command that can be run directly.
+#
+# The local action is referenced as `./` although zizmor prefers `$/`, because
+# actionlint 1.7.12, the latest release, rejects `$/`. Each use ignores that one
+# audit; drop the comments once actionlint parses the syntax.
 
 jobs:
   hygiene:
     name: Repository hygiene
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -26,14 +30,14 @@ jobs:
           persist-credentials: false
 
       - name: Install the declared toolchain
-        uses: ./.github/actions/install-toolchain
+        uses: ./.github/actions/install-toolchain  # zizmor: ignore[self-repository]
 
       - name: Check whitespace, the dependency lock, and the Stop hook
         run: task validate:whitespace validate:python-lock validate:stop-hook
 
   docs:
     name: Documentation
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -41,14 +45,14 @@ jobs:
           persist-credentials: false
 
       - name: Install the declared toolchain
-        uses: ./.github/actions/install-toolchain
+        uses: ./.github/actions/install-toolchain  # zizmor: ignore[self-repository]
 
       - name: Lint Markdown and check links
         run: task validate:markdown validate:links
 
   github:
     name: GitHub configuration
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -56,7 +60,7 @@ jobs:
           persist-credentials: false
 
       - name: Install the declared toolchain
-        uses: ./.github/actions/install-toolchain
+        uses: ./.github/actions/install-toolchain  # zizmor: ignore[self-repository]
         with:
           python-packages: 'true'
 
@@ -65,7 +69,7 @@ jobs:
 
   security:
     name: Security
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       # The secret scan reads history, so this checkout is not shallow.
       - name: Check out repository history
@@ -75,7 +79,7 @@ jobs:
           persist-credentials: false
 
       - name: Install the declared toolchain
-        uses: ./.github/actions/install-toolchain
+        uses: ./.github/actions/install-toolchain  # zizmor: ignore[self-repository]
 
       - name: Audit workflows and dependencies, and check publication safety
         run: |
@@ -84,7 +88,7 @@ jobs:
 
   components:
     name: Components
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -92,7 +96,7 @@ jobs:
           persist-credentials: false
 
       - name: Install the declared toolchain
-        uses: ./.github/actions/install-toolchain
+        uses: ./.github/actions/install-toolchain  # zizmor: ignore[self-repository]
         with:
           python-packages: 'true'
 
