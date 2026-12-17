@@ -11,6 +11,9 @@ durable decisions.
 - Keep changes inside the authorized scope; report unrelated findings separately.
 - Follow [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md). Inspect actual
   values, not just filenames, and keep optional `.claude/` removable.
+- Write commit subjects, branch names and pull request titles by the
+  [commit and branch rules](CONTRIBUTING.md#commits-and-branches): `<type>: <description>`,
+  `<type>/<description>`, and no trace of the AI tools used.
 - Do not document a command, path or setup procedure without running it first. For behavior
   changes, use a focused failing regression where useful; for documentation,
   verify links, semantic coverage and relevant repository checks.
