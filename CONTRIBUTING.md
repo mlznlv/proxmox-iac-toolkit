@@ -138,6 +138,21 @@ only a backstop.
 
 Optional agent guidance lives in [CLAUDE.md](CLAUDE.md); it adds no project authority.
 
+## Commits and branches
+
+- Write commit subjects as [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+  `<type>[(<scope>)][!]: <description>`, in English and the imperative mood, without a trailing
+  period, at most 72 characters. Use `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`,
+  `ci`, `chore`, `style` or `revert`. Mark a breaking change with `!` and a `BREAKING CHANGE:`
+  footer.
+- Name a branch `<type>/<short-kebab-description>` with the same types, for example
+  `fix/quota-reset-parsing`.
+- Title a pull request like a commit subject: a squash merge turns the title into the commit.
+- Leave out every trace of the AI tools used: no `Co-Authored-By` trailer, author or
+  "Generated with" line that names a model or an assistant, in commits or pull requests.
+- Delete a branch once its pull request is merged. Never rewrite history that is already on the
+  default branch.
+
 ## Documentation ownership
 
 Each kind of information has one authoritative home. Other documents link to that home instead
