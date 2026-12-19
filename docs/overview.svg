@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="112" viewBox="0 0 840 112" role="img" aria-labelledby="title">
+  <title id="title">Pin · One toolkit revision → Plan · VM or container → Deploy · From your project</title>
+  <rect width="840" height="112" rx="14" fill="#101D2D"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <g transform="translate(28 56)">
+      <rect y="-25" width="50" height="50" rx="14" fill="#FDB087" opacity=".10"/>
+      <path transform="translate(9 -16)" d="M8 9v14m0-14a3 3 0 1 0 0-6 3 3 0 1 0 0 6M8 23a3 3 0 1 0 0 6 3 3 0 1 0 0-6M24 13a3 3 0 1 0 0-6 3 3 0 1 0 0 6M24 13c0 11-16 2-16 10" stroke="#FDB087" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <text x="66" y="-3" fill="#F5F8FC" font-size="21" font-weight="700">Pin</text>
+      <text x="66" y="20" fill="#BBCBDD" font-size="16">One toolkit revision</text>
+      <path d="M231 0h19m-6-6 6 6-6 6" fill="none" stroke="#69849B" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8"/>
+    </g>
+    <g transform="translate(306 56)">
+      <rect y="-25" width="50" height="50" rx="14" fill="#FDB087" opacity=".10"/>
+      <path transform="translate(9 -16)" d="M16 2 29 9v14l-13 7-13-7V9z M3 9l13 7 13-7M16 16v14M10 6l12 7" stroke="#FDB087" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <text x="66" y="-3" fill="#F5F8FC" font-size="21" font-weight="700">Plan</text>
+      <text x="66" y="20" fill="#BBCBDD" font-size="16">VM or container</text>
+      <path d="M231 0h19m-6-6 6 6-6 6" fill="none" stroke="#69849B" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8"/>
+    </g>
+    <g transform="translate(584 56)">
+      <rect y="-25" width="50" height="50" rx="14" fill="#FDB087" opacity=".10"/>
+      <path transform="translate(9 -16)" d="M3 6l2 2 4-5m5 3h15M3 16l2 2 4-5m5 3h15M3 26l2 2 4-5m5 3h15" stroke="#FDB087" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <text x="66" y="-3" fill="#F5F8FC" font-size="21" font-weight="700">Deploy</text>
+      <text x="66" y="20" fill="#BBCBDD" font-size="16">From your project</text>
+    </g>
+  </g>
+</svg>

@@ -1,20 +1,24 @@
 # Proxmox IaC Toolkit
 
-Reusable OpenTofu modules and Ansible roles for Proxmox VE, composed from a separate consumer
-repository. Public source contains reusable code and fictional examples; your
-repository holds deployment configuration.
+Use reusable OpenTofu modules to create Linux VMs and unprivileged containers
+on Proxmox VE. Install the QEMU guest agent inside a VM with the Ansible role.
 
-The toolkit is at an early pre-release stage. Read the [compatibility
-evidence](docs/compatibility.md) before choosing a component.
+[Consumer guide](docs/using.md) · [Example project](examples/separate-consumer-repository/README.md) · [Compatibility](docs/compatibility.md) · [Contributing](CONTRIBUTING.md)
+
+![Pin one toolkit revision, review the infrastructure plan and apply from your own repository.](docs/overview.svg)
+
+> [!NOTE]
+> **Early pre-release.** Check the [compatibility evidence](docs/compatibility.md)
+> for your target before choosing a component.
 
 ## Quick start
 
-1. Choose a toolkit revision and record its full commit SHA in your repository.
-2. Establish one checkout and follow [Using the toolkit](docs/using.md).
-3. Adapt the [consumer example](examples/separate-consumer-repository/README.md),
-   review a plan, then apply explicitly and configure the guest.
-
-To work on the toolkit itself, follow [Contributing](CONTRIBUTING.md).
+1. **Pin a revision.** Record the full commit SHA in your deployment repository
+   and use [one checkout](docs/using.md) for both OpenTofu and Ansible.
+2. **Prepare the plan.** Adapt the [fictional consumer example](examples/separate-consumer-repository/README.md).
+   Keep inventory, credentials, provider configuration and state in your own environment.
+3. **Review and apply.** Check the proposed changes before applying them.
+   Configure the guest separately when your deployment requires it.
 
 ## Components
 
