@@ -21,6 +21,18 @@ durable decisions.
   [validation-evidence](.claude/skills/validation-evidence/SKILL.md) and the
   [verification checkpoint](CONTRIBUTING.md#verification-checkpoint).
 
+## Reuse and publication review
+
+- Before proposing a module or role, compare the closest shipped contract and example.
+  Record whether to reuse, compose, extend or leave ownership with the consumer.
+  For extensions, explain the gap and follow [staged adoption](docs/roadmap.md#reuse-and-staged-adoption).
+- Work from public sources and independently written fictional fixtures. Never import
+  private history or require access to a deployment to reproduce a public check.
+- Before the first push and each publication, inspect every outgoing commit and its
+  metadata, branch names, links, issue and PR text, comments, check output and artifacts.
+  Review actual values against the [publication boundary](SECURITY.md#publication-boundary).
+  Keep private references and operational records out. Stop if publication safety is unclear.
+
 ## Optional configuration
 
 [Settings](.claude/settings.json) allow inspection/validation commands and register

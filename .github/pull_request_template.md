@@ -20,4 +20,5 @@ Closes #
 - [ ] No unrelated changes are included.
 - [ ] Any architecture decision this change relies on is already accepted, or this is the Architecture-owned change that records it.
 - [ ] Documentation and examples are updated where needed.
-- [ ] No secrets, private deployment data, or generated state are included.
+- [ ] For module or role changes, the closest existing contract and the reuse or migration decision are documented.
+- [ ] I checked outgoing history, metadata, links, text and artifacts for private references, secrets, deployment data and generated state.

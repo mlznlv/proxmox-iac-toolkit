@@ -5,8 +5,15 @@
 - **Current phase:** M7 — Reusable guest and service configuration
 - **Milestone state:** M1 through M6 are complete. M6 delivered VLAN [#85](https://github.com/mlznlv/proxmox-iac-toolkit/issues/85), ordered additional attachments [#98](https://github.com/mlznlv/proxmox-iac-toolkit/issues/98), primary-attachment DHCP [#100](https://github.com/mlznlv/proxmox-iac-toolkit/issues/100), static IPv6 [#101](https://github.com/mlznlv/proxmox-iac-toolkit/issues/101) and an explicit consumer-owned VM DNS search domain [#132](https://github.com/mlznlv/proxmox-iac-toolkit/issues/132) under ADRs 0009, 0012–0014 and [0019](decisions/0019-explicit-vm-dns-search-domain.md), and LXC [#99](https://github.com/mlznlv/proxmox-iac-toolkit/issues/99) under [ADR 0015](decisions/0015-first-lxc-lifecycle-and-dns-contract.md). Retrospective Architecture audits in [#119](https://github.com/mlznlv/proxmox-iac-toolkit/issues/119) accept the DHCP and LXC merges, and correction [#112](https://github.com/mlznlv/proxmox-iac-toolkit/issues/112) recorded the consumption-minimum evidence [ADR 0016](decisions/0016-module-cli-minimum-and-evidence-policy.md) requires.
 - **Implementation state:** No M7 Developer work is Ready. Corrective [#133](https://github.com/mlznlv/proxmox-iac-toolkit/issues/133) merged through [PR #134](https://github.com/mlznlv/proxmox-iac-toolkit/pull/134), outside milestone state.
-- **Current blocker:** M7 entry criteria are not met. No recurring guest-configuration needs have been demonstrated by an actual consumer, and Architecture has not accepted boundaries for any guest or service capability; [#104](https://github.com/mlznlv/proxmox-iac-toolkit/issues/104) tracks both. Additional VM data disks remain independently blocked in [#80](https://github.com/mlznlv/proxmox-iac-toolkit/issues/80).
-- **Next action:** Gather sanitized recurring guest-configuration needs from an actual consumer for #104. Architecture then selects the smallest useful M7 capability and records only the boundaries and evidence requirements PO needs to create focused Developer Issues.
+- **Current blocker:** [#104](https://github.com/mlznlv/proxmox-iac-toolkit/issues/104) requires demonstrated demand and an accepted boundary for any new guest capability. Additional VM data disks remain independently blocked in [#80](https://github.com/mlznlv/proxmox-iac-toolkit/issues/80).
+- **Next action:** Compare proposals with the existing guest-agent role and the separate consumer example. Record the smallest justified extension or a decision to retain consumer ownership.
+
+## Reuse and staged adoption
+
+1. **Check the existing contract.** Start with [Using the toolkit](using.md) and the [consumer example](../examples/separate-consumer-repository/README.md). Compare supported inputs, defaults, ownership and upgrade behavior before adding another module or role.
+2. **Assess gaps separately.** [#104](https://github.com/mlznlv/proxmox-iac-toolkit/issues/104) covers the guest baseline. [#158](https://github.com/mlznlv/proxmox-iac-toolkit/issues/158) assesses VM image and template ownership independently of M7. Neither assessment authorizes implementation. Keep [provider qualification](https://github.com/mlznlv/proxmox-iac-toolkit/issues/151) separate from adoption.
+3. **Prove the public contract.** Require an accepted decision and focused specification for new behavior. Demonstrate compatibility, repeat use, failure handling and rollback with fictional fixtures. Keep existing defaults stable unless an approved migration explicitly changes them.
+4. **Adopt one component at a time.** Consumers pin a reviewed revision and verify equivalence before retiring local logic. For managed resources, identify one owner and map any address changes. A pure refactor must plan no resource changes. For roles, check first use and an unchanged repeat. Consumers keep their plans, state, rollback records and deployment results private under the [publication boundary](../SECURITY.md#publication-boundary).
 
 ## Milestone sequence
 
@@ -295,7 +302,7 @@ This is Architecture-owned and is not a Developer implementation ticket.
 
 ## Near-term Developer work
 
-No Developer work is Ready. M7 implementation begins only after [#104](https://github.com/mlznlv/proxmox-iac-toolkit/issues/104) has demonstrated consumer needs and Architecture accepts the selected guest and service boundaries. Issue-level specifications and execution state live in GitHub.
+No M7 Developer work is Ready. Implementation requires the [M7 entry criteria](#m7--reusable-guest-and-service-configuration) and a focused specification for the selected capability. Issue-level specifications and execution state live in GitHub.
 
 ## Deferred from current execution
 
