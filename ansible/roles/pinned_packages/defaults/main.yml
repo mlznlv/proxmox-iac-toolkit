@@ -1,0 +1,20 @@
+---
+# The packages to pin: name to exact version, as `apt` writes it. Empty by
+# default, because the role chooses no package.
+pinned_packages_versions: {}
+
+# Move an older installed version up to its pin. Meant for one run. A newer
+# version is refused either way.
+pinned_packages_allow_upgrade: false
+
+# Units to restart, in this order, when they run older files than their
+# packages. Each entry is {name: <unit>, packages: [<package>, ...]}.
+pinned_packages_restart_units: []
+
+# Refresh the package lists when something has to be installed.
+pinned_packages_update_cache: false
+
+# Set to true when the play has added or changed a package source in this run.
+# Check mode does not write that source, so a pin it cannot resolve is then
+# reported instead of failing. It has no effect outside check mode.
+pinned_packages_sources_pending: false

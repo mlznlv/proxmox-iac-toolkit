@@ -1,0 +1,72 @@
+---
+# Installs what check.yml listed and holds every pinned package. Run check.yml
+# for the same pins first.
+
+# Only for check mode after a source change. apt-cache can end with 0 and print
+# nothing for a version it does not know, so the record itself is the answer.
+- name: Look up pins whose source may not be configured yet
+  ansible.builtin.command:
+    argv: [apt-cache, show, --no-all-versions, "{{ item }}={{ pinned_packages_versions[item] }}"]
+  loop: "{{ pinned_packages_to_install }}"
+  register: pinned_packages_lookups
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: ansible_check_mode and pinned_packages_sources_pending | bool
+
+- name: Install and hold the pinned packages
+  vars:
+    pinned_packages_unresolved: >-
+      {{ pinned_packages_lookups.results | selectattr('rc', 'defined')
+         | rejectattr('stdout', 'search', '^Version: ', multiline=True)
+         | map(attribute='item') | list }}
+    pinned_packages_installable: "{{ pinned_packages_to_install | reject('in', pinned_packages_unresolved) | list }}"
+  block:
+    - name: Report pins that check mode cannot resolve yet
+      ansible.builtin.debug:
+        msg: >-
+          Check mode cannot resolve {{ item }}={{ pinned_packages_versions[item] }}: the package lists do
+          not offer it, and a source changed in this run is not configured in check mode.
+      loop: "{{ pinned_packages_unresolved }}"
+
+    # allow_change_held_packages is needed only to upgrade a pin that is held
+    # already. apt still does not change another held package on its own, and
+    # fail_on_autoremove (--no-remove) stops it from removing one. Exit code 101
+    # from policy-rc.d tells package scripts not to start services. A simulation
+    # starts none, so check mode does not write that file.
+    - name: Install the exact versions without starting services
+      ansible.builtin.apt:
+        name: >-
+          {{ pinned_packages_installable | zip(pinned_packages_installable | map('extract', pinned_packages_versions))
+             | map('join', '=') | list }}
+        state: present
+        install_recommends: false
+        update_cache: "{{ pinned_packages_update_cache | bool }}"
+        allow_downgrade: false
+        allow_change_held_packages: "{{ pinned_packages_upgrades | length > 0 }}"
+        fail_on_autoremove: true
+        policy_rc_d: "{{ omit if ansible_check_mode else 101 }}"
+      register: pinned_packages_installed
+      when: pinned_packages_installable | length > 0
+
+  # An upgrade can drop the hold, and an install can fail half way. Whatever
+  # happened, hold each pin the guest has now. A package that is not there has
+  # nothing to hold, and in check mode it is not there yet.
+  always:
+    - name: Read which pinned packages are on the guest
+      ansible.builtin.command:
+        argv: [dpkg-query, --show, "--showformat=${db:Status-Status}\n", "{{ item }}"]
+      loop: "{{ pinned_packages_versions.keys() | list }}"
+      register: pinned_packages_present
+      changed_when: false
+      failed_when: pinned_packages_present.rc > 1
+      check_mode: false
+
+    - name: Hold the pinned packages
+      ansible.builtin.dpkg_selections:
+        name: "{{ item.item }}"
+        selection: hold
+      loop: "{{ pinned_packages_present.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.stdout_lines | difference(['not-installed', 'config-files']) | length > 0

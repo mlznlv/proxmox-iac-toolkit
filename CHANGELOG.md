@@ -6,6 +6,10 @@ This file records consumer-facing change. It does not restate platform targets o
 
 ## Unreleased
 
+### Added
+
+- **An Ansible role, `pinned_packages`,** that installs exact package versions on a Debian family guest, keeps them held, and restarts the units you name when they still run older files. It refuses a newer or unfinished installation before it changes anything, and an older one unless you allow the upgrade. You keep the package sources, signing keys, service configuration and the choice of packages. No existing component changed, so there is nothing to migrate. The [role README](ansible/roles/pinned_packages/README.md) has the interface. Its behavior was checked against stand-in commands and not on a guest ([Compatibility](docs/compatibility.md#current-evidence-level)).
+
 ### Changed
 
 - **Both modules require `bpg/proxmox` `~> 0.125.2`,** up from `~> 0.111.0`. The new releases are signed with a different upstream key, `0B3405B36193A495`. To migrate:

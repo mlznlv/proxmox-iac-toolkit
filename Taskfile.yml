@@ -162,20 +162,25 @@ tasks:
       - uvx --python 3.15 --from pip-audit==2.10.1 pip-audit --strict --disable-pip --require-hashes --requirement requirements-dev.lock
 
   validate:ansible:
-    desc: 'Components: check the Ansible role, its fixture play, and its declared contract.'
+    desc: 'Components: check the Ansible roles, their fixture plays, declared contracts, and behavior.'
     preconditions:
       - sh: '{{.PYTHON_TOOL_PREFIX}}ansible-lint --version >/dev/null 2>&1'
         msg: 'ansible-lint runs from neither {{.VENV_BIN}} nor PATH. See CONTRIBUTING.md for the setup commands.'
     cmds:
-      # The fixture play lives inside the role it uses, so neither Ansible nor
+      # Each fixture play lives inside the role it uses, so neither Ansible nor
       # ansible-lint resolves that role by its own defaults. The roles path is
       # given on each command rather than in an `env:` block, so that what Task
       # prints is the whole invocation.
       - ANSIBLE_ROLES_PATH=ansible/roles {{.PYTHON_TOOL_PREFIX}}ansible-playbook --syntax-check --inventory ansible/roles/qemu_guest_agent/tests/inventory.yml ansible/roles/qemu_guest_agent/tests/role.yml
-      # --offline keeps the check from reaching for collections; the role needs
-      # none, so nothing has to be fetched for it to be linted.
-      - ANSIBLE_ROLES_PATH=ansible/roles {{.PYTHON_TOOL_PREFIX}}ansible-lint --offline ansible/roles/qemu_guest_agent
+      - ANSIBLE_ROLES_PATH=ansible/roles {{.PYTHON_TOOL_PREFIX}}ansible-playbook --syntax-check --inventory ansible/roles/pinned_packages/tests/inventory.yml ansible/roles/pinned_packages/tests/role.yml
+      # --offline keeps the check from reaching for collections; the roles
+      # need none, so nothing has to be fetched for them to be linted.
+      - ANSIBLE_ROLES_PATH=ansible/roles {{.PYTHON_TOOL_PREFIX}}ansible-lint --offline ansible/roles/qemu_guest_agent ansible/roles/pinned_packages
       - '{{.PYTHON_TOOL_PREFIX}}python3 ansible/roles/qemu_guest_agent/tests/check-role-contract.py'
+      - '{{.PYTHON_TOOL_PREFIX}}python3 ansible/roles/pinned_packages/tests/check-role-contract.py'
+      # Runs that role's tasks on this machine, with stand-ins for every
+      # command that would read or change a guest.
+      - '{{.PYTHON_TOOL_PREFIX}}python3 ansible/roles/pinned_packages/tests/check-role-behavior.py'
 
   validate:composition:
     desc: 'Components: check that the VM module connection output composes into ordinary Ansible inventory.'

@@ -1,0 +1,7 @@
+---
+# A fictional inventory for the syntax check. example.invalid is reserved by
+# RFC 2606 and resolves nowhere, and nothing here connects to it.
+
+fictional_guests:
+  hosts:
+    guest.example.invalid:

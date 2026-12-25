@@ -63,7 +63,7 @@ prefix. A host virtual environment bind-mounted into a different-platform contai
 but be unusable.
 
 The checks cover whitespace, lock consistency, Markdown/links, YAML/schemas, workflows,
-publication safety, secret history, Python dependency vulnerabilities, the optional stop hook, modules, the role, inventory
+publication safety, secret history, Python dependency vulnerabilities, the optional stop hook, modules, the roles, inventory
 composition and the consumer example. File checks use the Git index rather than walking caches
 or scratch files, so a local run checks exactly what a CI checkout holds. The whitespace task
 checks committed `HEAD`; also run `git diff --check` and `git diff --cached --check` while
@@ -198,7 +198,7 @@ into lifecycle or runtime evidence.
 | IPv6 | Absent default, address/gateway beside both IPv4 modes, rejects invalid/dynamic forms, IPv4/IPv6 DNS, additional-attachment exclusion, unchanged connection/resource |
 | VM DNS search domain | Required/null/empty/name/list validation, accepted and rejected generated-FQDN boundaries, pass-through to `initialization.dns.domain`, unchanged servers/addressing/connection, no default or no-search mode; see [Architecture](docs/architecture.md#vm-dns-search-domain) |
 | LXC | Template creation rather than clone, Debian/unprivileged/start-on-boot, nesting default/override, sizing/rootfs, one static interface, explicit DNS domain mapping/validation, password-free creation-only keys, declared-value connection, exclusions |
-| Role/example | Syntax/lint, package/service/module contract, consumer-owned privilege, no state coupling; one checkout, full SHA, unchanged inventory mapping, valid fictional interface values and no acquisition/backend/secret/orchestration mechanism |
+| Role/example | Syntax/lint, package/service/module contract, behavior against stand-in commands where a role decides from guest state, consumer-owned privilege, no state coupling; one checkout, full SHA, unchanged inventory mapping, valid fictional interface values and no acquisition/backend/secret/orchestration mechanism |
 
 Provider evidence covers every documented supported transition and destructive replacement,
 preserves unrelated/primary network fields and MACs, and establishes subsequent no-change

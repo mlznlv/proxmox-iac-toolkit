@@ -1,0 +1,19 @@
+---
+# The smallest play that uses the role, kept so that `ansible-playbook
+# --syntax-check` parses the role the way a consumer's play would. It is never
+# run against a host. The package, its version and its unit are fictional.
+#
+# `become` is set here rather than in the role because privilege configuration
+# is the consumer's: this is the fixture standing in for that decision.
+
+- name: Pin a fictional package
+  hosts: fictional_guests
+  become: true
+  roles:
+    - role: pinned_packages
+      vars:
+        pinned_packages_versions:
+          fictional-collector: "2.0-1"
+        pinned_packages_restart_units:
+          - name: fictional-collector.service
+            packages: [fictional-collector]

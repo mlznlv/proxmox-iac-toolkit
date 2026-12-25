@@ -2,3 +2,6 @@ config:
   # GitHub templates are fragments rather than standalone documents.
   first-line-heading: false
   line-length: false
+  # The changelog repeats its category headings under each release.
+  no-duplicate-heading:
+    siblings_only: true

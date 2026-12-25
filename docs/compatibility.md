@@ -12,6 +12,7 @@ constraints; contributor versions belong to [the declarations](../CONTRIBUTING.m
 | [VM](../tofu/modules/proxmox-linux-vm/README.md) | Proxmox VE 9.x; consumer cloud-init template meeting its README contract | Static/mocked declarations and exact-provider lifecycle evidence; no distribution-specific VM template qualification |
 | [LXC](../tofu/modules/proxmox-linux-container/README.md) | Proxmox VE 9.x; Debian Stable template meeting its README contract | Expected-compatible; mocked declarations, provider plans and pinned setup source |
 | [Guest-agent role](../ansible/roles/qemu_guest_agent/README.md) | Debian Stable and Kali Rolling meeting its capability contract | Expected-compatible; syntax/lint/static role checks and packaging inspection |
+| [Pinned-packages role](../ansible/roles/pinned_packages/README.md) | None named; a Debian family guest meeting its capability contract is the consumer's judgement | Syntax/lint/static role checks and behavior against stand-in commands; no distribution qualified, and no run with real APT, `dpkg` or systemd |
 | [Consumer example](../examples/separate-consumer-repository/README.md) | One pinned checkout for VM and role | Structural resolution and inventory mapping only; adds no platform target |
 | [Live integration](#live-integration-evidence) | None recorded | No runtime-validated reference platform |
 
@@ -267,7 +268,7 @@ its template, and none of this establishes guest SSH access or reachability.
 
 | Class | Proves | Does not prove |
 | --- | --- | --- |
-| Static/mocked | Declared inputs, validation, provider fields, outputs, role tasks and example composition | Provider lifecycle, authorization or a running guest |
+| Static/mocked | Declared inputs, validation, provider fields, outputs, role tasks and their decisions against stand-in commands, and example composition | Provider lifecycle, authorization or a running guest |
 | Exact-provider | Executed plans at recorded CLI/build/source; inspected update/read behavior | Actual apply, refresh, hot-plug, MAC continuity or guest convergence |
 | Pinned guest source | Packaging, cloud-init and setup-plugin expectations at inspected versions | Template behavior observed on a guest |
 | Guest runtime | Only recorded scenarios at exact recorded identities | Other versions/environments or untested operations; none exists here |

@@ -1,0 +1,77 @@
+---
+# The install starts and restarts nothing, so a running unit keeps its old
+# files until it is restarted. Reading that from the guest, rather than from
+# what this run did, also finds a unit that an interrupted run left behind.
+#
+# dpkg writes a package's file list when it unpacks the package. A unit that
+# became active before the newest list of its packages is stale. Both times are
+# in microseconds, because an install and a restart can share a second.
+
+# Prints the unit's active state, then `masked` and `stale` where they apply.
+# The list's name has an architecture only for some packages, so both forms are
+# tried. LC_ALL=C keeps the weekday readable for date.
+- name: Compare each unit's start with the last change of its packages
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - |
+        set -eu
+        export LC_ALL=C
+        shown="$(systemctl show --timestamp=us+utc --property=ActiveState --property=UnitFileState \
+          --property=ActiveEnterTimestamp "$1")"
+        value() { printf '%s\n' "$shown" | sed -n "s/^$1=//p"; }
+        state="$(value ActiveState)"
+        since="$(value ActiveEnterTimestamp)"
+        echo "$state"
+        case "$(value UnitFileState)" in masked*) echo masked ;; esac
+        if [ "$state" != active ] || [ -z "$since" ]; then exit 0; fi
+        started="$(date -u -d "$since" +%s%6N)"
+        info=/var/lib/dpkg/info
+        for package in $2; do
+          rows="$(dpkg-query --show --showformat='${binary:Package} ${db:Status-Status}\n' "$package")" || [ "$?" -eq 1 ]
+          for name in $(printf '%s\n' "$rows" | awk '$2 != "" && $2 != "not-installed" && $2 != "config-files" { print $1 }'); do
+            changed="$(stat -c %.6Y "$info/$name.list" 2>/dev/null || stat -c %.6Y "$info/${name%%:*}.list")"
+            if [ "$started" -lt "$(printf '%s' "$changed" | tr -d .)" ]; then echo stale; exit 0; fi
+          done
+        done
+      - compare
+      - "{{ item.name }}"
+      - "{{ item.packages | join(' ') }}"
+  loop: "{{ pinned_packages_restart_units }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: pinned_packages_units
+  changed_when: false
+  check_mode: false
+
+# Check mode upgraded nothing, so there the upgrades that check.yml listed stand
+# in for a changed file list.
+- name: Restart stale units
+  vars:
+    pinned_packages_unit_outdated: >-
+      {{ 'active' in item.stdout_lines
+         and ('stale' in item.stdout_lines
+              or (ansible_check_mode
+                  and item.item.packages | intersect(pinned_packages_upgrades | default([])) | length > 0)) }}
+  block:
+    - name: Report masked units that keep running older files
+      ansible.builtin.debug:
+        msg: "{{ item.item.name }} runs older files than its packages, but it is masked. Unmask and restart it."
+      loop: "{{ pinned_packages_units.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when:
+        - pinned_packages_unit_outdated | bool
+        - "'masked' in item.stdout_lines"
+
+    - name: Restart running units that are older than their packages
+      ansible.builtin.systemd_service:
+        name: "{{ item.item.name }}"
+        state: restarted
+      loop: "{{ pinned_packages_units.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when:
+        - pinned_packages_unit_outdated | bool
+        - "'masked' not in item.stdout_lines"

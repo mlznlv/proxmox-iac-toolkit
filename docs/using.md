@@ -20,6 +20,10 @@ component-only use, but are not the coordinated workflow. [ADR
 0007](decisions/0007-single-revision-consumer-contract.md) explains the single-revision
 decision.
 
+Other roles in the checkout resolve through the same `roles_path`. To install third-party packages
+at exact versions, configure their source in your play and then use
+[`pinned_packages`](../ansible/roles/pinned_packages/README.md#quick-start).
+
 ## What you own
 
 Supply provider configuration, endpoint and runtime credentials; backend and state custody;
@@ -104,6 +108,7 @@ that name it:
 | Inventory-mapping test fails | Update the manual inventory mapping with the reviewed connection output. |
 | `Could not match supplied host pattern` | Match the play's group to inventory; syntax checking can pass while the play runs on no hosts. |
 | Components seem to differ in revision | Verify both paths reach one checkout at the recorded SHA; there is no automatic drift detector. |
+| `pinned_packages` refuses a package | Nothing was changed. The message names the reason; see the [role lifecycle](../ansible/roles/pinned_packages/README.md#lifecycle). |
 | Guest agent cannot start | Check the [role prerequisites](../ansible/roles/qemu_guest_agent/README.md#requirements), especially the channel. |
 
 These are structural checks. Runtime provisioning, guest convergence and reachability need their

@@ -1,0 +1,84 @@
+---
+# Reads the guest and refuses what the role must not touch. Every refusal
+# happens here, for all pins, before the first change.
+#
+# It sets two facts for the later steps and for the caller:
+#   pinned_packages_upgrades    pins that replace an older installed version
+#   pinned_packages_to_install  those, and the pins that are not installed
+
+# A pin is passed to apt as `name=version`. A pattern would match a version
+# nobody chose, and an unquoted 1.10 reaches Ansible as the number 1.1.
+- name: Require plain package names and quoted versions
+  ansible.builtin.assert:
+    that:
+      - item.key is match('^[a-z0-9][a-z0-9+.-]+$')
+      - item.value is string
+    fail_msg: >-
+      The pin for {{ item.key }} is not usable. Give a package name without an
+      architecture, and its version as a quoted string. Nothing was changed.
+    quiet: true
+  loop: "{{ pinned_packages_versions | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+# Prints one word per pin: absent, equal, older, newer, unreadable, bad-pin, or
+# the dpkg state of a package whose installation did not finish. dpkg decides
+# which version is newer, so 2.0-1 and 0:2.0-1 are equal. dpkg-query ends with
+# 1 when it knows no such package; anything above that is a real error.
+- name: Compare each pinned package with its pin
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - |
+        set -eu
+        dpkg --validate-version "$2" >/dev/null 2>&1 || { echo bad-pin; exit 0; }
+        rows="$(dpkg-query --show --showformat='${db:Status-Status} ${Version}\n' "$1")" || [ "$?" -eq 1 ]
+        rows="$(printf '%s\n' "$rows" | awk '$1 != "" && $1 != "not-installed" && $1 != "config-files"' | sort -u)"
+        if [ -z "$rows" ]; then echo absent; exit 0; fi
+        if [ "$(printf '%s\n' "$rows" | wc -l)" -ne 1 ]; then echo unreadable; exit 0; fi
+        state="${rows%% *}"
+        version="${rows#* }"
+        if [ "$state" != installed ]; then echo "$state"
+        elif ! dpkg --validate-version "$version" >/dev/null 2>&1; then echo unreadable
+        elif dpkg --compare-versions "$version" eq "$2"; then echo equal
+        elif dpkg --compare-versions "$version" lt "$2"; then echo older
+        else echo newer; fi
+      - compare
+      - "{{ item.key }}"
+      - "{{ item.value }}"
+  loop: "{{ pinned_packages_versions | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: pinned_packages_comparisons
+  changed_when: false
+  check_mode: false
+
+- name: Refuse packages that cannot move to their pins safely
+  ansible.builtin.assert:
+    that: >-
+      item.stdout in ['absent', 'equal']
+      or (item.stdout == 'older' and pinned_packages_allow_upgrade | bool)
+    fail_msg: "{{ item.item.key }} {{ reasons[item.stdout] | default(unfinished) }} Nothing was changed."
+    quiet: true
+  vars:
+    reasons:
+      older: is installed at an older version than its pin. Set pinned_packages_allow_upgrade for one run to upgrade it.
+      newer: is installed at a newer version than its pin, and the role never downgrades a package.
+      unreadable: is installed at a version that cannot be compared with its pin.
+      bad-pin: is pinned to something dpkg does not accept as a version.
+    unfinished: >-
+      is {{ item.stdout }}, so dpkg did not finish installing it. Repair it by hand, for example
+      with dpkg --configure {{ item.item.key }}, then run again.
+  loop: "{{ pinned_packages_comparisons.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+
+- name: List the pins to upgrade and to install
+  ansible.builtin.set_fact:
+    pinned_packages_upgrades: >-
+      {{ pinned_packages_comparisons.results | selectattr('stdout', 'eq', 'older')
+         | map(attribute='item.key') | list }}
+    pinned_packages_to_install: >-
+      {{ pinned_packages_comparisons.results | selectattr('stdout', 'in', ['absent', 'older'])
+         | map(attribute='item.key') | list }}
