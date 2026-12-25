@@ -28,10 +28,10 @@ state, hidden recovery or configuration. See [ADR
 
 Consumer configuration depends on reusable components. Components do not depend on examples,
 private files, each other, or tool-specific assistant configuration. The VM and LXC modules are
-siblings with separate interfaces; the guest-agent role takes ordinary inventory and reads no
-OpenTofu state. Current interfaces, lifecycle rules, destructive or replacement-sensitive
-behavior and limits belong to their READMEs, linked from the root index; every component
-documents them.
+siblings with separate interfaces; the Ansible roles take ordinary inventory, read no OpenTofu
+state and do not depend on each other. Current interfaces, lifecycle rules, destructive or
+replacement-sensitive behavior and limits belong to their READMEs, linked from the root index;
+every component documents them.
 
 [Using the toolkit](using.md) owns the coordinated checkout and manual handoff workflow. Task
 does not acquire toolkit revisions, generate inventory, wire outputs, load credentials, or
@@ -57,7 +57,7 @@ enters normal CI only if an accepted example owns it.
 
 Component examples stay beside their component; cross-component examples live under `examples/`.
 A component test fixture may demonstrate connection-output composition, but it must not become a
-consumer example, read real state, or couple the Ansible role to OpenTofu.
+consumer example, read real state, or couple an Ansible role to OpenTofu.
 Add hierarchies only for approved content. No speculative platform, distribution, service,
 environment or shared abstraction is implied.
 [Contributing](../CONTRIBUTING.md#documentation-ownership) owns document placement.
@@ -187,6 +187,13 @@ point. Another target needs its own decision, including placement; no OS selecto
 distribution layer is introduced.
 [Compatibility](compatibility.md#guest-distribution-qualification) owns qualification evidence
 and requalification.
+
+## Exact package pins
+
+[ADR 0020](decisions/0020-exact-package-pins-role.md) accepts one role, `pinned_packages`. For the
+packages a consumer names, it owns the installed version, the `dpkg` hold and the restart of the
+units the consumer names. Repository sources, signing keys, service configuration, the choice of
+packages and privilege escalation stay with the consumer.
 
 ## VM DNS search domain
 
