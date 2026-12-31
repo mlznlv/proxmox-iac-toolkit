@@ -64,10 +64,10 @@ but be unusable.
 
 The checks cover whitespace, lock consistency, Markdown/links, YAML/schemas, workflows,
 publication safety, secret history, Python dependency vulnerabilities, the optional stop hook, the
-release preparation command, modules, the roles, inventory composition and the consumer example.
-File checks use the Git index rather than walking caches or scratch files, so a local run checks
-exactly what a CI checkout holds. The whitespace task checks committed `HEAD`; also run
-`git diff --check` and `git diff --cached --check` while editing.
+release preparation and candidate gate commands, modules, the roles, inventory composition and the
+consumer example. File checks use the Git index rather than walking caches or scratch files, so a
+local run checks exactly what a CI checkout holds. The whitespace task checks committed `HEAD`;
+also run `git diff --check` and `git diff --cached --check` while editing.
 
 Validation leaves tracked content unchanged. Provider initialization writes ignored
 `.terraform/` directories; the example check uses a temporary checkout fixture. Provider

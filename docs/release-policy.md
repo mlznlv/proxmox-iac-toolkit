@@ -135,6 +135,39 @@ release has the version. The maintainer confirms the rest: correct and complete 
 publication date, the recorded evidence, that every expected source reported, point 4, that no
 draft exists, and immutability. A point that could not be read is open, not passed.
 
+To see what is proved for a commit, whether a command or a person prepared its release, run this
+from an up-to-date checkout with the full history and the [validation
+tools](../CONTRIBUTING.md#validate-your-change), with the full SHA in place of the fictional one:
+
+```sh
+task release:gate -- 1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b
+```
+
+The command reports points 1, 2, 3 and 5, and then lists what the maintainer confirms, always as
+open. It reads the public GitHub API without a credential and changes no file, reference or
+anything on GitHub. For point 2 it runs `task validate` from a temporary checkout, which it
+removes, and only for a commit that is on `main`. Set `VENV_BIN` as for any other validation.
+
+| Result | Meaning |
+| --- | --- |
+| proved | Everything that a check can prove for this point was read and is right. |
+| failed | Something is wrong, and the reason names it. This blocks publication. |
+| open | Something could not be read or judged, and the reason names it. Run the command again or check it yourself. |
+
+- An unreleased entry outside the section of the candidate fails point 1.
+- A version that the [rules](#next-version) do not cover, such as another pre-release stage, leaves
+  point 1 open. So does a section or category of the candidate without an entry, and a changelog
+  without the section of the last published release, because text can be lost.
+- Point 1 looks for migration text only in entries that start with `Breaking:`. It reads no commits,
+  so it does not notice a breaking change without such an entry.
+- Point 2 can also fail because a tool is missing. The output of the validation shows it.
+- A skipped, neutral or unfinished GitHub check leaves point 3 open, and so does no report at all.
+- Without network, every point that needs it is open. GitHub also limits requests without a
+  credential, so wait and run the command again.
+
+Exit code zero means that no point failed, not that the gate is passed: open points remain in every
+run. Any other code means a failed point or a wrong call, and the output says which.
+
 ## Draft and publish
 
 Draft against the selected SHA, mark as a pre-release and review notes before explicit
