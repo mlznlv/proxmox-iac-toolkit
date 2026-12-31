@@ -1,6 +1,7 @@
 # Release policy
 
-[ADR 0008](decisions/0008-first-pre-release-contract.md) explains the first-release decision.
+[ADR 0008](decisions/0008-first-pre-release-contract.md) explains the first-release decision and
+[ADR 0021](decisions/0021-release-versions-and-preparation.md) the version and preparation rules.
 This page owns publication gates and correction rules; commands and versions come from the
 executable files at the candidate commit.
 
@@ -17,6 +18,29 @@ immutability](https://docs.github.com/en/code-security/concepts/supply-chain-sec
 before publication. GitHub-generated provenance/attestation binds the tag, commit and assets; no
 custom signing system, attestation infrastructure or binary provenance work is introduced.
 
+## Next version
+
+The repository has one version. Look at all commits since the last published release and at all
+unreleased changelog entries. The highest row that matches decides:
+
+| Change since the last published release | From `0.y.z-alpha.N` | From `0.y.z` |
+| --- | --- | --- |
+| Breaking, whatever its type | `0.(y+1).0-alpha.1` | `0.(y+1).0` |
+| `feat`, `fix`, `perf`, `revert`, or any unreleased entry | `0.y.z-alpha.(N+1)` | `0.y.(z+1)` |
+| Only other types, and no unreleased entry | no release | no release |
+
+A change is breaking when a valid use of the previous release must change to keep working: `!`, a
+`BREAKING CHANGE:` footer or an entry that starts with `Breaking:` marks it. Rejecting a value that
+the documented input rules already excluded, or that the provider or the target system already
+refused, is a fix, not a break, and needs an entry that says what to correct. Unreleased entries
+include those in a dated section whose version was never published; move them into the next one.
+
+The maintainer classifies each commit without a valid type, may correct the class of any other,
+and records both with reasons in the release pull request. A change and its revert since the last
+published release cancel out once the maintainer confirms it. Leaving `alpha` is a separate
+maturity decision. [ADR 0021](decisions/0021-release-versions-and-preparation.md#decision) has the
+full rules and a worked example.
+
 ## Maturity
 
 This is an evaluation/early-consumer pre-release. Source identity is immutable; interfaces may
@@ -32,6 +56,15 @@ applicable categories only, notable consumer impact rather than commit history. 
 breaking/deprecated/removed behavior and actionable migration, or explicitly state that none is
 needed. The initial release has no predecessor. Use a separate migration guide only when the
 procedure needs it for clarity/safety.
+
+The author writes the entry and its migration under `Unreleased` in the pull request that makes the
+change. To prepare a release, list the `feat`, `fix`, `perf` and `revert` commits that did not
+touch the changelog and decide whether an entry is missing. Do not prepare the release while:
+
+- a breaking change has no `Breaking:` entry of its own;
+- a `Breaking:` entry has neither migration steps nor a statement that none are needed;
+- a commit has no valid type and is not classified; or
+- the last published release or the full history since then cannot be read.
 
 Date entries with the actual publication date. If publication slips after preparation merges,
 correct the date through a reviewed PR, select a new candidate SHA and rerun every gate. Tagged
@@ -55,6 +88,12 @@ Before drafting, record in the durable completion record the PO selects:
 4. No unresolved blocking Architecture, implementation, security or release finding.
 5. The target tag/release does not exist and repository immutability is enabled.
 
+A check can prove that the SHA is on `main`, that version, date and migration text are present,
+that validation passes, that the reported GitHub checks passed, and that no tag or published
+release has the version. The maintainer confirms the rest: correct and complete text, the
+publication date, the recorded evidence, that every expected source reported, point 4, that no
+draft exists, and immutability. A point that could not be read is open, not passed.
+
 ## Draft and publish
 
 Draft against the selected SHA, mark as a pre-release and review notes before explicit
@@ -73,13 +112,15 @@ release URL and final evidence in that record.
 A failed gate blocks publication. Fix through reviewed PRs, select a new source SHA and repeat
 the complete gate; drafts may be edited or discarded. After publication, only
 editorial/non-semantic title or note corrections may amend the record. Substantive source,
-compatibility, migration or artifact corrections need a **new version**. Never move the tag,
-replace/delete immutable assets, rewrite the source snapshot or delete/recreate the release.
+compatibility, migration or artifact corrections need a **new version** and an entry under
+`Unreleased`, whatever their commit type. Never move the tag, replace/delete immutable assets,
+rewrite the source snapshot or delete/recreate the release.
 Substantive facts about a published release are never silently rewritten in its changelog entry;
 editorial changelog corrections on `main` leave the tagged history intact.
 
 Maintainer publication authorization stays outside normal public CI. No release credential,
 elevated write permission, privileged PR trigger or credential broker is added. Validation
-remains credential-free and independent of deployments. Changing security, ownership,
-validation, compatibility or distribution boundaries requires Architecture review before a new
-release mechanism is implemented.
+remains credential-free and independent of deployments. ADR 0021 allows only local
+preparation that holds no credential and does not push, tag or publish; automated publication
+needs a new decision. Changing security, ownership, validation, compatibility or distribution
+boundaries requires Architecture review before a new release mechanism is implemented.

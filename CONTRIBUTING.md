@@ -147,7 +147,13 @@ Optional agent guidance lives in [CLAUDE.md](CLAUDE.md); it adds no project auth
   footer.
 - Name a branch `<type>/<short-kebab-description>` with the same types, for example
   `fix/quota-reset-parsing`.
-- Title a pull request like a commit subject: a squash merge turns the title into the commit.
+- Title a pull request like a commit subject: a squash merge turns the title into the commit. The
+  title's type and `!` feed the [next version](docs/release-policy.md#next-version), so a breaking
+  change needs its `!` there.
+- Add an entry under `Unreleased` in the [changelog](CHANGELOG.md) in the same pull request for
+  each consumer-visible change and each substantive correction, whatever the type. Include the
+  migration. Start a breaking entry with `Breaking:` and give the migration steps or state that
+  none are needed.
 - Leave out every trace of the AI tools used: no `Co-Authored-By` trailer, author or
   "Generated with" line that names a model or an assistant, in commits or pull requests.
 - Delete a branch once its pull request is merged. Never rewrite history that is already on the
