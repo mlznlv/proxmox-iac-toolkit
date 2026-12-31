@@ -142,7 +142,7 @@ tasks:
       - ./scripts/check-publication-safety-patterns.sh
 
   validate:stop-hook:
-    desc: 'Hygiene: check the optional Stop hook still decides what it claims to.'
+    desc: 'Hygiene: check the optional Stop hook and the release preparation still decide what they claim to.'
     cmds:
       # Runs against a temporary repository the script builds and removes, not
       # against this one: the blocking case has to make a check fail, and doing
@@ -150,6 +150,16 @@ tasks:
       # script reports nothing to check when .claude/ has been removed, which
       # the contributor control plane in docs/architecture.md allows.
       - ./scripts/check-stop-hook.sh
+      # Also runs against temporary repositories, with a fictional history, and
+      # answers for the GitHub API itself. It is here because CI already calls
+      # this task.
+      - python3 scripts/check-prepare-release.py
+
+  release:prepare:
+    desc: 'Release: propose the next version and date the changelog. Edits only CHANGELOG.md. Needs public network access.'
+    cmds:
+      # The answers of the maintainer follow `--`; see docs/release-policy.md.
+      - python3 scripts/prepare-release.py {{.CLI_ARGS}}
 
   validate:secrets:
     desc: 'Security: scan repository history for secrets.'

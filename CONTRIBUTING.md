@@ -63,11 +63,11 @@ prefix. A host virtual environment bind-mounted into a different-platform contai
 but be unusable.
 
 The checks cover whitespace, lock consistency, Markdown/links, YAML/schemas, workflows,
-publication safety, secret history, Python dependency vulnerabilities, the optional stop hook, modules, the roles, inventory
-composition and the consumer example. File checks use the Git index rather than walking caches
-or scratch files, so a local run checks exactly what a CI checkout holds. The whitespace task
-checks committed `HEAD`; also run `git diff --check` and `git diff --cached --check` while
-editing.
+publication safety, secret history, Python dependency vulnerabilities, the optional stop hook, the
+release preparation command, modules, the roles, inventory composition and the consumer example.
+File checks use the Git index rather than walking caches or scratch files, so a local run checks
+exactly what a CI checkout holds. The whitespace task checks committed `HEAD`; also run
+`git diff --check` and `git diff --cached --check` while editing.
 
 Validation leaves tracked content unchanged. Provider initialization writes ignored
 `.terraform/` directories; the example check uses a temporary checkout fixture. Provider
@@ -152,8 +152,10 @@ Optional agent guidance lives in [CLAUDE.md](CLAUDE.md); it adds no project auth
   change needs its `!` there.
 - Add an entry under `Unreleased` in the [changelog](CHANGELOG.md) in the same pull request for
   each consumer-visible change and each substantive correction, whatever the type. Include the
-  migration. Start a breaking entry with `Breaking:` and give the migration steps or state that
-  none are needed.
+  migration. Start a breaking entry with `Breaking:` and give the migration steps after the words
+  `To migrate`, or state `no migration is needed`. [Release
+  preparation](docs/release-policy.md#prepare-a-release) looks for these words and stops without
+  them.
 - Leave out every trace of the AI tools used: no `Co-Authored-By` trailer, author or
   "Generated with" line that names a model or an assistant, in commits or pull requests.
 - Delete a branch once its pull request is merged. Never rewrite history that is already on the
