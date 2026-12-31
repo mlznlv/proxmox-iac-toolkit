@@ -1,14 +1,28 @@
 # Changelog
 
+<!-- Each release repeats the same category headings. -->
+<!-- markdownlint-configure-file { "no-duplicate-heading": { "siblings_only": true } } -->
+
 What changed for someone consuming this toolkit, in the format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) describes, with versions following [Semantic Versioning](https://semver.org/).
 
 This file records consumer-facing change. It does not restate platform targets or evidence, which belong to [Compatibility](docs/compatibility.md), or the rules governing releases, which belong to the [release policy](docs/release-policy.md).
 
 ## Unreleased
 
+### Added
+
+- **An OpenTofu module, `proxmox-linux-container`,** that creates one unprivileged Debian LXC container from a container template you supply, with one static IPv4 interface, required DNS servers and search domain, and root's SSH public keys. The keys apply only when the container is created, so rotate them in the guest afterwards. The root filesystem can grow but not shrink, and `nesting_enabled` must keep its creation-time value; a plan can show either unsupported change as an in-place update, so reject it when you review. The module is new, so no migration is needed. The [module README](tofu/modules/proxmox-linux-container/README.md) sets out its inputs and lifecycle.
+- **The `proxmox-linux-vm` module accepts additional network attachments.** The optional `additional_network_attachments` input adds up to seven after the primary one, each with a bridge and optionally a VLAN tag, a static IPv4 address and a MAC address, and the new `mac_addresses` output lists every MAC address in slot order. On an existing VM you can append and change attachments, but not remove or reorder them or remove an address: the module cannot reject such a plan, so reject it when you review. Changing a bridge or tag interrupts that link, changing or first declaring a MAC address presents a different device, and adding or changing an address is expected to rebuild the cloud-init drive, reboot a running VM into a new cloud-init instance and, unless the template disables it, regenerate its SSH host keys. Omit the input and no migration is needed. See [additional network attachments](tofu/modules/proxmox-linux-vm/README.md#additional-network-attachments) and the [module lifecycle](tofu/modules/proxmox-linux-vm/README.md#lifecycle).
+- **The `proxmox-linux-vm` module accepts DHCP on the primary attachment.** `ipv4_mode = "dhcp"` needs a null `ipv4_address_cidr` and `ipv4_gateway`, and a `connection_host`; DNS servers stay required. The new `connection_host` and `network_mac_address` inputs also work in static mode. Switching an existing VM's mode is an in-place update that is expected to rebuild the cloud-init drive, reboot a running VM into a new cloud-init instance and, unless the template disables it, regenerate its SSH host keys. Declaring or changing a MAC address on an existing VM replaces its network device with a different one, so old reservations stop matching. Static stays the default, so no migration is needed. See [DHCP addressing](tofu/modules/proxmox-linux-vm/README.md#dhcp-addressing) and the [module lifecycle](tofu/modules/proxmox-linux-vm/README.md#lifecycle).
+- **The `proxmox-linux-vm` module accepts a static IPv6 address.** The optional `ipv6_address_cidr` and `ipv6_gateway` inputs apply to the primary attachment, beside either IPv4 mode, and `dns_servers` now also takes IPv6 addresses. IPv6-only VMs and IPv6 on additional attachments are not supported. Adding, changing or removing the address or gateway on an existing VM is an in-place update with the same expected cloud-init rebuild, reboot and host-key consequences as a mode switch. Omit the inputs and no migration is needed. See [static IPv6](tofu/modules/proxmox-linux-vm/README.md#static-ipv6).
+- **The `proxmox-linux-vm` module accepts a VLAN tag.** The optional `network_vlan_id` input takes a whole number from 1 to 4094 for the primary network device; null leaves it untagged. Adding, changing or removing the tag on an existing VM is an in-place update that interrupts the network link, and whether it comes back depends on your network. Omit the input and no migration is needed. See [VLAN tagging](tofu/modules/proxmox-linux-vm/README.md#vlan-tagging).
+
+The lifecycle behaviour described in these entries comes from plans and source reading, not from a Proxmox VE or a guest; [Compatibility](docs/compatibility.md#provider-lifecycle-evidence) records the evidence and its limits.
+
 ### Changed
 
-- **Both modules require `bpg/proxmox` `~> 0.125.2`,** up from `~> 0.111.0`. The new releases are signed with a different upstream key, `0B3405B36193A495`. To migrate:
+- **Breaking: both modules require `bpg/proxmox` `~> 0.125.2`,** up from `~> 0.111.0`. The new releases are signed with a different upstream key, `0B3405B36193A495`. To migrate:
+  - If your root declares its own `bpg/proxmox` constraint, as the worked example does, change it to `~> 0.125.2`.
   - Run `tofu init -upgrade` in your root and commit the new lock file.
   - Plan with refresh on, which is the default, and read the plan before you apply it. A VM with unchanged inputs should show no change. A container should show one in-place update that only records settings the newer provider added, with `purge_on_destroy` false and `disk.replicate` unchanged. The next plan should show no change. Do not apply a plan that replaces a guest, turns `purge_on_destroy` on or changes `replicate`.
   - Apply that update before you destroy or replace a container.
