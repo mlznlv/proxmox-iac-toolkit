@@ -1,0 +1,71 @@
+---
+# Compares each pinned package with its pin, or each one in pinned_packages_compared.
+# The other files import this one. A caller does not need it.
+#
+# Registers pinned_packages_comparisons. The first line of each result is one
+# word: absent, equal, older, newer, unreadable, bad-pin, or the dpkg state of a
+# package whose installation did not finish. For a package on the guest, the
+# second line is the name dpkg gives it, which can include its architecture, and
+# the third is its version.
+#
+# dpkg decides which version is newer, so 2.0-1 and 0:2.0-1 are equal. A package
+# of a foreign architecture is not the pinned one. dpkg-query ends with 1 and
+# prints nothing when it knows no such package; any other failure is an error.
+#
+# An answer that is empty or cut is unreadable, never absent. `end` on its own line
+# shows that the architecture is complete, and the last `|` shows it for a record.
+# dpkg-query also succeeds for a package it knows of and that is not installed.
+# Only such a record has no architecture and no version.
+#
+# expand_argument_vars is off for every script of the role. Otherwise Ansible
+# would replace `$version` with a variable of that name from the consumer's
+# `environment` before the shell runs.
+- name: Compare each pinned package with its pin
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - |
+        set -eu
+        dpkg --validate-version "$2" >/dev/null 2>&1 || { echo bad-pin; exit 0; }
+        native="$(dpkg --print-architecture && echo end)"
+        rows="$(dpkg-query --show \
+          --showformat='${Architecture}|${db:Status-Status}|${binary:Package}|${Version}|\n' "$1")" || {
+          [ "$?" -eq 1 ] && [ -z "$rows" ] || exit 2
+          echo absent
+          exit 0
+        }
+        row="$(printf '%s\n' "$native" "$rows" | awk -F '|' '
+          NR == 1 { native = $0; next }
+          NR == 2 { bad = native == "" || $0 != "end"; next }
+          NF != 5 || $5 != "" || $2 == "" || $3 == "" { bad = 1 }
+          $2 != "not-installed" && ($1 == "" || $4 == "") { bad = 1 }
+          ($1 == native || $1 == "all") && $2 != "not-installed" && $2 != "config-files" { row = $0; found++ }
+          END { print (bad || found > 1 ? "unreadable" : found ? row : "absent") }')"
+        case "$row" in
+          absent) echo absent; exit 0 ;;
+          *'|'*'|'*'|'*'|') ;;
+          *) echo unreadable; exit 0 ;;
+        esac
+        row="${row#*|}"
+        state="${row%%|*}"
+        row="${row#*|}"
+        name="${row%%|*}"
+        row="${row#*|}"
+        version="${row%|}"
+        if [ "$state" != installed ]; then echo "$state"
+        elif ! dpkg --validate-version "$version" >/dev/null 2>&1; then echo unreadable
+        elif dpkg --compare-versions "$version" eq "$2"; then echo equal
+        elif dpkg --compare-versions "$version" lt "$2"; then echo older
+        else echo newer; fi
+        printf '%s\n' "$name" "$version"
+      - compare
+      - "{{ item.key }}"
+      - "{{ item.value }}"
+    expand_argument_vars: false
+  loop: "{{ pinned_packages_compared | default(pinned_packages_versions) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: pinned_packages_comparisons
+  changed_when: false
+  check_mode: false

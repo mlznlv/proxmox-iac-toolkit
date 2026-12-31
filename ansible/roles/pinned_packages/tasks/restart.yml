@@ -1,0 +1,72 @@
+---
+# The install restarts nothing, so a running unit keeps its old files until it is
+# restarted. Reading that from the guest, rather than from what this run did, also
+# finds a unit that an interrupted run left behind. restart-unit.yml decides and
+# acts for one unit at a time.
+#
+# A restart can start another unit with it. One that did not run before is stopped
+# again, unless the caller started it between the steps. In main.yml there is no
+# caller between them, so there the state that check.yml recorded always counts.
+#
+# It uses what check.yml recorded, so run that first, for the same units.
+
+- name: Read the units before the restart
+  ansible.builtin.import_tasks: units.yml
+
+- name: Remember which units do not run and must not
+  ansible.builtin.set_fact:
+    pinned_packages_restart_failures: []
+    pinned_packages_stopped_units: >-
+      {{ pinned_packages_not_active_before if pinned_packages_steps_together | default(false)
+         else pinned_packages_not_active_before | intersect(
+           pinned_packages_units.results | selectattr('stdout_lines.0', 'in', ['inactive', 'failed'])
+           | map(attribute='item.name') | list) }}
+  vars:
+    pinned_packages_not_active_before: >-
+      {{ pinned_packages_unit_states | dict2items | rejectattr('value', 'eq', 'active') | map(attribute='key') | list }}
+
+- name: Restart the units that need it and require all to be in order
+  block:
+    - name: Restart the units that need it, one after the other
+      ansible.builtin.include_tasks: restart-unit.yml
+      loop: "{{ pinned_packages_restart_units }}"
+      loop_control:
+        loop_var: pinned_packages_unit
+        label: "{{ pinned_packages_unit.name }}"
+
+  always:
+    - name: Stop units that a restart started, and require all to be in order
+      vars:
+        pinned_packages_unwanted_units: "{{ pinned_packages_stopped_units }}"
+      block:
+        - name: Stop units that a restart started
+          ansible.builtin.import_tasks: stop.yml
+
+      # stop.yml ends with a new reading of every unit, also when a stop fails.
+      always:
+        - name: Require that every unit is in order
+          ansible.builtin.assert:
+            that:
+              - pinned_packages_state != 'failed'
+              - item.item.name not in pinned_packages_unsteady_units
+              - pinned_packages_state == 'active' or pinned_packages_before not in ['active', 'failed']
+            fail_msg: >-
+              {{ item.item.name }}
+              {{ 'is failed' if pinned_packages_state == 'failed'
+                 else 'did not reach a steady state within 30 seconds, or it could not be read'
+                 if item.item.name in pinned_packages_unsteady_units
+                 else 'was ' ~ pinned_packages_before ~ ' before the install and is ' ~ pinned_packages_state ~ ' now' }}.
+              {{ 'It is masked, so the role did not start it.' if item.stdout_lines[2] == 'masked' else '' }}
+            quiet: true
+          vars:
+            pinned_packages_state: "{{ item.stdout_lines[0] }}"
+            pinned_packages_before: "{{ pinned_packages_unit_states[item.item.name] }}"
+          loop: "{{ pinned_packages_units.results }}"
+          loop_control:
+            label: "{{ item.item.name }}"
+
+        - name: Require that nothing failed on the way
+          ansible.builtin.assert:
+            that: pinned_packages_restart_failures | length == 0
+            fail_msg: "{{ pinned_packages_restart_failures | join(' ') }}"
+            quiet: true

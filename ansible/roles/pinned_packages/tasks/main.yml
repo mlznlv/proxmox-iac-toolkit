@@ -1,0 +1,19 @@
+---
+# The three steps in order. A role that must act between them, for example to
+# write configuration before the restart, imports the files one by one instead.
+#
+# Privilege escalation is deliberately not declared here. The steps need root,
+# and how that is obtained belongs to the consumer's play and inventory.
+
+- name: Compare the guest with the pins
+  ansible.builtin.import_tasks: check.yml
+
+- name: Install and hold the pinned packages
+  ansible.builtin.import_tasks: install.yml
+
+# Nothing of the caller comes between the steps here, so nothing may start a unit
+# that check.yml found not active.
+- name: Restart units that run older files and require all to be in order
+  ansible.builtin.import_tasks: restart.yml
+  vars:
+    pinned_packages_steps_together: true

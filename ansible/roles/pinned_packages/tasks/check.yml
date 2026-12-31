@@ -1,0 +1,194 @@
+---
+# Reads the guest and refuses what the role must not touch, for all pins, before
+# the first change. One more refusal needs fresh package lists, so it is at the
+# start of install.yml.
+#
+# It sets two facts for the later steps and for the caller:
+#   pinned_packages_upgrades    pins that replace an older installed version
+#   pinned_packages_to_install  those, and the pins that are not installed
+# and two about the named units, for the later steps alone:
+#   pinned_packages_unit_states     each unit's state before the install
+#   pinned_packages_unsteady_units  see units.yml
+
+- name: Require a mapping of pins and a list of units
+  ansible.builtin.assert:
+    that:
+      - pinned_packages_versions is mapping
+      - pinned_packages_restart_units is sequence
+      - pinned_packages_restart_units is not mapping
+      - pinned_packages_restart_units is not string
+    fail_msg: >-
+      pinned_packages_versions must map package names to versions, and
+      pinned_packages_restart_units must be a list. Nothing was changed.
+    quiet: true
+
+# A pin is passed to apt as `name=version`. A pattern would match a version
+# nobody chose, dpkg ignores spaces around a version and apt does not, and an
+# unquoted 1.10 reaches Ansible as the number 1.1.
+- name: Require plain package names and quoted versions
+  ansible.builtin.assert:
+    that:
+      - item.key is match('[a-z0-9][a-z0-9+.-]+\Z')
+      - item.value is string
+      - item.value is match('[A-Za-z0-9.+~:-]+\Z')
+    fail_msg: >-
+      The pin for {{ item.key }} is not usable. Give a package name without an architecture, and
+      its version as a quoted string without spaces or patterns. Nothing was changed.
+    quiet: true
+  loop: "{{ pinned_packages_versions | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+# A name that is a pattern would match units nobody chose, and a unit without
+# packages would never be restarted.
+- name: Require a name and a list of packages for each unit
+  ansible.builtin.assert:
+    that:
+      - item is mapping
+      - item.name is defined and item.packages is defined
+      - item.name is string
+      - item.name is match('[A-Za-z0-9:_.@][A-Za-z0-9:_.@\\-]*\Z')
+      - item.packages is sequence
+      - item.packages is not mapping
+      - item.packages is not string
+      - item.packages | length > 0
+      - item.packages | select('string') | select('match', '[a-z0-9][a-z0-9+.-]+\Z') | length == item.packages | length
+    fail_msg: >-
+      The restart unit is not usable: {{ item }}. Give each unit as a name and a list of
+      packages, with package names without an architecture. Nothing was changed.
+    quiet: true
+  loop: "{{ pinned_packages_restart_units }}"
+  loop_control:
+    label: "{{ item }}"
+
+# units.yml needs `systemctl show --timestamp=us+utc`. An older systemctl ignores
+# the option there without an error, and the times would be wrong.
+- name: Read the version of systemd
+  ansible.builtin.command:
+    argv: [systemctl, --version]
+    expand_argument_vars: false
+  register: pinned_packages_systemd
+  changed_when: false
+  check_mode: false
+  when: pinned_packages_restart_units | length > 0
+
+- name: Refuse units on an older systemd
+  ansible.builtin.assert:
+    that: pinned_packages_systemd.stdout is match('systemd [0-9]+') and pinned_packages_systemd_version | int >= 251
+    fail_msg: >-
+      pinned_packages_restart_units needs systemd 251 or newer, and the guest has
+      {{ pinned_packages_systemd.stdout_lines | first | default('an unknown version') }}. Nothing was changed.
+    quiet: true
+  vars:
+    pinned_packages_systemd_version: "{{ pinned_packages_systemd.stdout | regex_search('[0-9]+') }}"
+  when: pinned_packages_restart_units | length > 0
+
+# With this option apt changes held packages, so no hold on the guest would count.
+# It can be set for every command or for apt-get alone. apt-config prints only
+# what is set. The architecture always is, so as the last line it shows that the
+# answer is complete.
+- name: Read whether apt ignores holds
+  ansible.builtin.command:
+    argv:
+      - apt-config
+      - shell
+      - everywhere
+      - APT::Ignore-Hold/b
+      - apt_get
+      - Binary::apt-get::APT::Ignore-Hold/b
+      - architecture
+      - APT::Architecture
+    expand_argument_vars: false
+  register: pinned_packages_apt_options
+  changed_when: false
+  check_mode: false
+
+- name: Refuse a guest whose apt ignores holds
+  ansible.builtin.assert:
+    that: >-
+      pinned_packages_apt_options.stdout_lines | length > 0
+      and pinned_packages_apt_options.stdout_lines[-1] is match("architecture='[^']+'\Z")
+      and pinned_packages_apt_options.stdout_lines[:-1] | reject('match', "[a-z_]+='false'\Z") | length == 0
+    fail_msg: >-
+      The configuration of apt has to respect holds, and it sets APT::Ignore-Hold or could not be read
+      completely. apt-config says: {{ pinned_packages_apt_options.stdout_lines | join(' ') }}. Remove the
+      option, then run again. Nothing was changed.
+    quiet: true
+
+- name: Compare the guest with the pins before the first change
+  ansible.builtin.import_tasks: compare.yml
+
+- name: Refuse packages that cannot move to their pins safely
+  ansible.builtin.assert:
+    that: >-
+      pinned_packages_state in ['absent', 'equal']
+      or (pinned_packages_state == 'older' and pinned_packages_allow_upgrade | bool)
+    fail_msg: >-
+      {{ item.item.key }} {{ pinned_packages_reasons[pinned_packages_state] | default(pinned_packages_unfinished) }}
+      Nothing was changed.
+    quiet: true
+  vars:
+    pinned_packages_state: "{{ item.stdout_lines[0] }}"
+    pinned_packages_reasons:
+      older: is installed at an older version than its pin. Set pinned_packages_allow_upgrade for one run to upgrade it.
+      newer: is installed at a newer version than its pin, and the role never downgrades a package.
+      unreadable: >-
+        cannot be compared with its pin, because the answer of dpkg is incomplete or has an unusable version.
+      bad-pin: is pinned to something dpkg does not accept as a version.
+    pinned_packages_unfinished: >-
+      is {{ pinned_packages_state }}, so dpkg did not finish installing it. Repair it by hand, then run again:
+      {{ 'reinstall it with apt-get install --reinstall ' ~ item.item.key ~ '=' ~ item.item.value
+         if pinned_packages_state == 'half-installed' else 'finish it with dpkg --configure --pending' }}.
+  loop: "{{ pinned_packages_comparisons.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+
+- name: Forget the units of an earlier check
+  ansible.builtin.set_fact:
+    pinned_packages_unsteady_units: []
+
+- name: Read the units before the first change
+  ansible.builtin.import_tasks: units.yml
+
+# Whether such a unit was active cannot be known, so neither can the state it has
+# to have afterwards.
+- name: Refuse units without a steady state
+  ansible.builtin.assert:
+    that: item.item.name not in pinned_packages_unsteady_units
+    fail_msg: >-
+      {{ item.item.name }}
+      {{ 'has a state that cannot be read' if item.stdout_lines[0] == 'unreadable'
+         else 'did not reach a steady state within 30 seconds' }}.
+      Repair or stop it, then run again. Nothing was changed.
+    quiet: true
+  loop: "{{ pinned_packages_units.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+# systemd knows one unit by several names: with and without `.service`, and by
+# alias. Under two entries it would be restarted twice.
+- name: Refuse a unit that is named twice
+  ansible.builtin.assert:
+    that: pinned_packages_units.results | map(attribute='stdout_lines.3') | select('eq', item.stdout_lines[3]) | length == 1
+    fail_msg: >-
+      {{ item.item.name }} is another name of a unit that pinned_packages_restart_units has already, or is
+      there twice. Name {{ item.stdout_lines[3] }} once, with all its packages. Nothing was changed.
+    quiet: true
+  loop: "{{ pinned_packages_units.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: Record the state of each unit before the install
+  ansible.builtin.set_fact:
+    pinned_packages_unit_states: >-
+      {{ dict(pinned_packages_units.results | map(attribute='item.name')
+              | zip(pinned_packages_units.results | map(attribute='stdout_lines.0'))) }}
+
+- name: List the pins to upgrade and to install
+  ansible.builtin.set_fact:
+    pinned_packages_upgrades: >-
+      {{ pinned_packages_comparisons.results | selectattr('stdout_lines.0', 'eq', 'older')
+         | map(attribute='item.key') | list }}
+    pinned_packages_to_install: >-
+      {{ pinned_packages_comparisons.results | selectattr('stdout_lines.0', 'in', ['absent', 'older'])
+         | map(attribute='item.key') | list }}

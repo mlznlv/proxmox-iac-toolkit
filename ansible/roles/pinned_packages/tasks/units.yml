@@ -1,0 +1,112 @@
+---
+# Reads the state of every named unit, or of the ones in pinned_packages_named_units.
+# The other files import this one. A caller does not need it.
+#
+# Sets pinned_packages_units. Each of its results has four lines: the state, the
+# start in microseconds or `-`, `masked` or `-`, and the name systemd uses. The
+# state is active, inactive, failed, unsettled or unreadable.
+# pinned_packages_unsteady_units collects each unit that was ever one of the last
+# two since check.yml began, because a later state must not hide that.
+
+# A service that crashes right after its start is `active` for a moment, and one
+# that crashes again and again is `active` at many moments. So `active` counts
+# only after 5 seconds with the same start. The clock tells that for a unit that
+# runs already. The repeated reading is for a new one, and for a clock that moved
+# backwards. While systemd has a job for the unit, such as a start that waits for
+# another unit, its state is about to change and does not count. LC_ALL=C keeps
+# the weekday readable for date.
+#
+# The script prints its four lines only if every answer was complete. `end` on its
+# own line shows that for systemctl, which prints each property it is asked for,
+# also an empty one. A date counts only with its six fractional digits.
+- name: Read the state of each unit once it is steady
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - |
+        set -eu
+        export LC_ALL=C
+        nl="$(printf '\n.')"
+        nl="${nl%.}"
+        incomplete() { echo "$1 gave an incomplete answer" >&2; exit 1; }
+        value() {
+          case "$shown" in *"$nl$1="*"${nl}end") ;; *) incomplete systemctl ;; esac
+          found="${shown#*"$nl$1="}"
+          printf '%s\n' "${found%%"$nl"*}"
+        }
+        micros() {
+          moment="$(date "$@" +%s.%6N)"
+          case "${moment%.[0-9][0-9][0-9][0-9][0-9][0-9]}" in '' | "$moment" | *[!0-9]*) incomplete date ;; esac
+          echo "${moment%.*}${moment#*.}"
+        }
+        waited=0
+        steady=0
+        last=
+        while :; do
+          shown="$nl$(systemctl show --timestamp=us+utc --property=ActiveState --property=ActiveEnterTimestamp \
+            --property=LoadState --property=UnitFileState --property=Id --property=Job "$1" && echo end)"
+          state="$(value ActiveState)"
+          since="$(value ActiveEnterTimestamp)"
+          job="$(value Job)"
+          began=-
+          case "$job:$state:$since" in
+            :inactive:* | :failed:*) break ;;
+            :active:?*)
+              began="$(micros -u -d "$since")"
+              now="$(micros)"
+              if [ "$since" = "$last" ]; then steady=$((steady + 1)); else steady=0; fi
+              if [ "$steady" -ge 5 ] || [ "$((now - began))" -gt 5000000 ]; then break; fi
+              last="$since" ;;
+            *) last= ;;
+          esac
+          if [ "$waited" -ge 30 ]; then state=unsettled; break; fi
+          sleep 1
+          waited=$((waited + 1))
+        done
+        load="$(value LoadState)"
+        file="$(value UnitFileState)"
+        id="$(value Id)"
+        case "$load:$file" in *masked*) masked=masked ;; *) masked=- ;; esac
+        printf '%s\n' "$state" "$began" "$masked" "$id"
+      - read
+      - "{{ item.name }}"
+    expand_argument_vars: false
+  loop: "{{ pinned_packages_named_units | default(pinned_packages_restart_units) }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: pinned_packages_readings
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# An unreadable unit fails the run in the end, and not here, so that the other
+# units still get what they need.
+- name: Take a unit without a complete reading for unreadable
+  ansible.builtin.set_fact:
+    pinned_packages_units:
+      results: >-
+        {{ pinned_packages_complete
+           + (pinned_packages_readings.results | reject('in', pinned_packages_complete)
+              | map('combine', {'stdout_lines': ['unreadable', '-', '-', '-']}) | list) }}
+  vars:
+    pinned_packages_complete: >-
+      {{ pinned_packages_readings.results | selectattr('rc', 'defined') | selectattr('rc', 'eq', 0)
+         | selectattr('stdout_lines.3', 'defined') | list }}
+
+- name: Report units whose state cannot be read
+  ansible.builtin.debug:
+    msg: >-
+      The state of {{ item.item.name }} cannot be read:
+      {{ item.stderr | default('') or 'the reading ended without its result' }}
+  loop: "{{ pinned_packages_units.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: item.stdout_lines[0] == 'unreadable'
+
+- name: Remember each unit without a steady state
+  ansible.builtin.set_fact:
+    pinned_packages_unsteady_units: >-
+      {{ pinned_packages_unsteady_units
+         | union(pinned_packages_units.results | selectattr('stdout_lines.0', 'in', ['unsettled', 'unreadable'])
+                 | map(attribute='item.name') | list) }}
