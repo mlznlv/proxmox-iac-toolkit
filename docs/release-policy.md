@@ -58,13 +58,7 @@ needed. The initial release has no predecessor. Use a separate migration guide o
 procedure needs it for clarity/safety.
 
 The author writes the entry and its migration under `Unreleased` in the pull request that makes the
-change. To prepare a release, list the `feat`, `fix`, `perf` and `revert` commits that did not
-touch the changelog and decide whether an entry is missing. Do not prepare the release while:
-
-- a breaking change has no `Breaking:` entry of its own;
-- a `Breaking:` entry has neither migration steps nor a statement that none are needed;
-- a commit has no valid type and is not classified; or
-- the last published release or the full history since then cannot be read.
+change.
 
 Date entries with the actual publication date. If publication slips after preparation merges,
 correct the date through a reviewed PR, select a new candidate SHA and rerun every gate. Tagged
@@ -72,6 +66,53 @@ changelog/compatibility snapshots remain historical authority; notes summarize a
 Consumers review these before changing their SHA and following the [normal
 workflow](using.md#workflow). Migration must not normalize blind apply, automatic state
 mutation, unattended infrastructure changes or hidden configuration rewrites.
+
+## Prepare a release
+
+On a new branch from current `main`, with the full history, run:
+
+```sh
+task release:prepare
+```
+
+The command reads the last published release from the public GitHub API without a credential, all
+commits since then and all unreleased entries. It derives the [next version](#next-version) and
+moves the entries, with their text unchanged, into a section with that version and today's date.
+It edits only `CHANGELOG.md` in the working tree and does not commit, push, tag or publish. It
+cannot see that the checkout is older than `main`.
+
+It lists the `feat`, `fix`, `perf` and `revert` commits that did not touch the changelog; decide
+whether an entry is missing. It stops, names the reasons and changes nothing when:
+
+- a breaking change has no `Breaking:` entry of its own;
+- a `Breaking:` entry has neither steps after `To migrate` nor the words `no migration is needed`;
+- a commit has no valid type and is not classified;
+- the last published release or the full history since then cannot be read; or
+- an answer or the structure of the changelog cannot be read, or the version is already published.
+
+Give answers after `--`. Each can be repeated and names commits by at least four characters of
+their SHA:
+
+| Answer | Use |
+| --- | --- |
+| `--class 'SHA=type[!]: reason'` | Classify a commit without a valid type, or correct the type and marks of another. An entry that starts with `Breaking:` stays a mark. |
+| `--cancel 'REVERT=ORIGINAL: reason'` | Confirm that a change and its revert cancel out. Without it, both count. The first commit must have the type `revert` or a subject that starts with `Revert "`. |
+| `--entry 'SHA=text'` | Name the `Breaking:` entry of a commit by a part of its text. Needed when that commit did not add the first line of the entry itself. |
+
+A revert with any other subject cannot be confirmed in this version, not even with `--class`: both
+commits count by their type or class.
+
+For example, with fictional commits:
+
+```sh
+task release:prepare -- --class '1a2b3c4=docs: Only text.' --entry '5d6e7f8=an input is required'
+```
+
+The answers count for one run, and nothing stores them. Copy the printed version, commits and
+answers into the release pull request. Review the edit, not only the version: the command
+recognizes the migration wording, not whether the steps are right. To discard a result, restore
+`CHANGELOG.md` with Git. Running the command again reads a dated section that was never published
+like `Unreleased`.
 
 ## Candidate gate
 
