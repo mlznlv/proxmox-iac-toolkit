@@ -37,3 +37,4 @@ Architecture Decision Records document durable, cross-cutting decisions that aff
 | [0018](0018-isolated-live-validation-path.md) | Collect live Proxmox evidence only through an isolated, operator-run path | Accepted |
 | [0019](0019-explicit-vm-dns-search-domain.md) | Require an explicit consumer-owned VM DNS search domain | Accepted |
 | [0020](0020-exact-package-pins-role.md) | Offer exact, held package pins as a small Ansible role | Accepted |
+| [0021](0021-release-versions-and-preparation.md) | Derive release versions by rule and prepare releases locally | Accepted |
