@@ -1,0 +1,49 @@
+---
+# Reads the units, stops those that run and must not, and requires that they stay
+# stopped. install.yml and restart.yml import this one after something that can
+# start a unit, and give the names in pinned_packages_unwanted_units. A caller
+# does not need it.
+
+- name: Stop units that must not run
+  block:
+    - name: Read the units that can have been started
+      ansible.builtin.import_tasks: units.yml
+
+    - name: Stop units that were not active before
+      ansible.builtin.systemd_service:
+        name: "{{ item.item.name }}"
+        state: stopped
+      timeout: 180
+      loop: "{{ pinned_packages_units.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when:
+        - item.item.name in pinned_packages_unwanted_units
+        - item.stdout_lines[0] not in ['inactive', 'failed']
+      register: pinned_packages_stops
+
+  # Another unit can start one again at once, or stop because this one did. So the
+  # state counts only after the same 5 seconds as for a start.
+  always:
+    - name: Give a stopped unit the time to come back  # noqa: no-handler
+      ansible.builtin.command:
+        argv: [sleep, "5"]
+        expand_argument_vars: false
+      changed_when: false
+      check_mode: false
+      when: pinned_packages_stops is changed
+
+    - name: Read the units again
+      ansible.builtin.import_tasks: units.yml
+
+    - name: Require that units that were not active before are stopped
+      ansible.builtin.assert:
+        that: item.stdout_lines[0] in ['inactive', 'failed']
+        fail_msg: >-
+          {{ item.item.name }} was {{ pinned_packages_unit_states[item.item.name] }} before the install and is
+          {{ item.stdout_lines[0] }} now. The role could not keep it stopped.
+        quiet: true
+      loop: "{{ pinned_packages_units.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when: item.item.name in pinned_packages_unwanted_units

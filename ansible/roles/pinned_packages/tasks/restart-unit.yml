@@ -1,0 +1,102 @@
+---
+# Restarts pinned_packages_unit if it is stale, and starts it if it was active
+# before the install and is stopped now. restart.yml includes this one for each
+# unit in turn, because the restart of one unit can start or restart another. So
+# each decision needs a new reading. A caller does not need it.
+#
+# dpkg writes a package's file list when it unpacks the package. A unit that
+# became active before the newest list of its packages is stale. Both times are
+# in microseconds, because an install and a restart can share a second.
+
+- name: Restart one unit if it needs that
+  vars:
+    pinned_packages_named_units: ["{{ pinned_packages_unit }}"]
+    pinned_packages_reading: "{{ pinned_packages_units.results[0].stdout_lines }}"
+    pinned_packages_masked: "{{ pinned_packages_reading[2] == 'masked' }}"
+    # Check mode upgraded nothing, so there the upgrades that check.yml listed
+    # stand in for a changed file list.
+    pinned_packages_outdated: >-
+      {{ pinned_packages_reading[0] == 'active'
+         and (pinned_packages_age.stdout | default('') == 'stale'
+              or (ansible_check_mode
+                  and pinned_packages_unit.packages | intersect(pinned_packages_upgrades) | length > 0)) }}
+    pinned_packages_stopped: >-
+      {{ pinned_packages_unit_states[pinned_packages_unit.name] == 'active'
+         and pinned_packages_reading[0] in ['inactive', 'failed'] }}
+  block:
+    - name: Read the unit before its restart
+      ansible.builtin.import_tasks: units.yml
+
+    # Only the name on the guest matters here, so any valid version will do.
+    - name: Find the packages of a running unit
+      ansible.builtin.import_tasks: compare.yml
+      vars:
+        pinned_packages_compared: "{{ dict(pinned_packages_unit.packages | product(['0'])) }}"
+      when: pinned_packages_reading[0] == 'active'
+
+    - name: Require that the packages of a running unit can be read
+      ansible.builtin.assert:
+        that: item.stdout_lines[0] not in ['unreadable', 'bad-pin']
+        fail_msg: "{{ item.item.key }} cannot be read, so the unit can run older files."
+        quiet: true
+      loop: "{{ pinned_packages_comparisons.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+      when: pinned_packages_reading[0] == 'active'
+
+    # Prints `stale` where it applies. The list's name has an architecture only
+    # for some packages, so both forms are tried. Every value is assigned before
+    # it is used, because sh ignores a failure inside a condition or a word list.
+    - name: Compare the start of a running unit with the last change of its packages
+      ansible.builtin.command:
+        argv:
+          - sh
+          - -c
+          - |
+            set -eu
+            export LC_ALL=C
+            info=/var/lib/dpkg/info
+            for name in $2; do
+              changed="$(stat -c %.6Y "$info/$name.list" 2>/dev/null || stat -c %.6Y "$info/${name%%:*}.list")"
+              case "${changed%.[0-9][0-9][0-9][0-9][0-9][0-9]}" in
+                '' | "$changed" | *[!0-9]*) echo "the age of $name cannot be read" >&2; exit 1 ;;
+              esac
+              if [ "$1" -lt "${changed%.*}${changed#*.}" ]; then echo stale; exit 0; fi
+            done
+          - compare
+          - "{{ pinned_packages_reading[1] }}"
+          - "{{ pinned_packages_comparisons.results | selectattr('stdout_lines.1', 'defined')
+                | map(attribute='stdout_lines.1') | join(' ') }}"
+        expand_argument_vars: false
+      when: pinned_packages_reading[0] == 'active'
+      register: pinned_packages_age
+      changed_when: false
+      check_mode: false
+
+    - name: Report a masked unit
+      ansible.builtin.debug:
+        msg: >-
+          {{ pinned_packages_unit.name }} is masked, so it is never started or restarted.
+          {{ 'It runs older files than its packages. Unmask and restart it.' if pinned_packages_outdated else '' }}
+      when: pinned_packages_masked | bool
+
+    # `restarted` starts a unit that is stopped.
+    - name: Restart a stale unit or start one that the install stopped
+      ansible.builtin.systemd_service:
+        name: "{{ pinned_packages_unit.name }}"
+        state: restarted
+      timeout: 180
+      when:
+        - pinned_packages_unit.name not in pinned_packages_stopped_units
+        - not pinned_packages_masked | bool
+        - pinned_packages_outdated | bool or pinned_packages_stopped | bool
+
+  # The other units still get what they need. restart.yml fails the run at the end.
+  rescue:
+    - name: Remember the failure
+      ansible.builtin.set_fact:
+        pinned_packages_restart_failures: >-
+          {{ pinned_packages_restart_failures
+             + [pinned_packages_unit.name ~ ': ' ~ ansible_failed_task.name ~ ': '
+                ~ (ansible_failed_result.msg | default('failed, see above'))
+                ~ (' The unit is masked.' if pinned_packages_masked | bool else '')] }}

@@ -27,6 +27,7 @@ on Proxmox VE. Install the QEMU guest agent inside a VM with the Ansible role.
 | [Linux VM](tofu/modules/proxmox-linux-vm/README.md) | Full clone of a cloud-init template; static/DHCP IPv4, optional static IPv6, additional attachments and a required DNS search domain |
 | [Linux container](tofu/modules/proxmox-linux-container/README.md) | Unprivileged Debian LXC, one static IPv4 interface |
 | [QEMU guest agent](ansible/roles/qemu_guest_agent/README.md) | Install and start the agent inside a suitable VM |
+| [Pinned packages](ansible/roles/pinned_packages/README.md) | Install exact package versions, keep them held and restart stale services |
 | [Separate consumer repository](examples/separate-consumer-repository/README.md) | Compose the VM and role from one pinned checkout |
 
 ## Guides

@@ -1,0 +1,219 @@
+---
+# Installs what check.yml listed and holds every pinned package. Run check.yml
+# for the same pins first.
+#
+# policy-rc.d keeps package scripts from starting or stopping services, but a
+# script that calls systemctl itself does not ask it. So the units are read again
+# after the install. One that was not active before is stopped again at once. One
+# that was active and is stopped now waits for restart.yml, because the caller can
+# still have to write its configuration. After a failure there may be no
+# restart.yml, so it is started here.
+#
+# In check mode apt-get, and always apt-cache, get options that keep them from
+# writing their caches and a log.
+
+- name: Refresh the package lists
+  ansible.builtin.apt:
+    update_cache: true
+  when: pinned_packages_to_install | length > 0 and pinned_packages_update_cache | bool and not ansible_check_mode
+
+# apt does not insist on the name it is given. For one it does not know it takes a
+# package that provides the name, and older versions one whose name matches it as
+# a pattern. As a request of its own, that package is then changed although it is
+# held. So each pin has to be offered under its own name.
+#
+# madison prints the name, the version and the source. The name has an
+# architecture if that is a foreign one, and a source package ends in `Sources`.
+# It ends with 0 for a package it does not know, and with an error when it cannot
+# read the package lists. awk would compare 2.0 and 2.00 as equal numbers, so it
+# gets strings.
+- name: Look up the exact packages in the package lists
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - |
+        set -eu
+        rows="$(apt-cache -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= madison "$1")"
+        printf '%s\n' "$rows" | awk -F ' *[|] *' -v name="$1" -v version="$2" \
+          '{ sub(/^ +/, "") } $1 "" == name "" && $2 "" == version "" && $3 ~ / Packages$/ { print "offered" }'
+      - look-up
+      - "{{ item }}"
+      - "{{ pinned_packages_versions[item] }}"
+    expand_argument_vars: false
+  loop: "{{ pinned_packages_to_install }}"
+  register: pinned_packages_lookups
+  changed_when: false
+  check_mode: false
+
+- name: Refuse pins that the package lists do not offer
+  ansible.builtin.assert:
+    that: item.stdout != '' or (ansible_check_mode and pinned_packages_sources_pending | bool)
+    fail_msg: >-
+      The package lists do not offer {{ item.item }}={{ pinned_packages_versions[item.item] }} under this name for
+      the guest's architecture. Check the pin and its source, and set pinned_packages_update_cache if the lists
+      are old. No package, hold or unit was changed.
+    quiet: true
+  loop: "{{ pinned_packages_lookups.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Install the packages and put the units back
+  vars:
+    pinned_packages_unwanted_units: >-
+      {{ pinned_packages_unit_states | dict2items | rejectattr('value', 'eq', 'active') | map(attribute='key') | list }}
+  block:
+    - name: Install and hold the pinned packages
+      vars:
+        pinned_packages_unresolved: >-
+          {{ pinned_packages_lookups.results | selectattr('stdout', 'eq', '') | map(attribute='item') | list }}
+        pinned_packages_installable: "{{ pinned_packages_to_install | reject('in', pinned_packages_unresolved) | list }}"
+        pinned_packages_requests: >-
+          {{ pinned_packages_installable | zip(pinned_packages_installable | map('extract', pinned_packages_versions))
+             | map('join', '=') | list }}
+      block:
+        - name: Report pins that check mode cannot resolve yet
+          ansible.builtin.debug:
+            msg: >-
+              Check mode cannot resolve {{ item }}={{ pinned_packages_versions[item] }}: the package lists do
+              not offer it, and a source changed in this run is not configured in check mode.
+          loop: "{{ pinned_packages_unresolved }}"
+
+        # apt may upgrade a package for the sake of another one, unless it is held.
+        # In check mode the last task alone predicts a missing hold.
+        - name: Hold the pinned packages that stay at their version
+          ansible.builtin.dpkg_selections:
+            name: "{{ item.stdout_lines[1] }}"
+            selection: hold
+          loop: "{{ pinned_packages_comparisons.results }}"
+          loop_control:
+            label: "{{ item.item.key }}"
+          when:
+            - not ansible_check_mode
+            - item.stdout_lines[0] == 'equal'
+
+        # allow_change_held_packages is needed only to upgrade a pin that is held
+        # already. apt still does not change another held package on its own, and
+        # fail_on_autoremove (--no-remove) stops it from removing one. Exit code 101
+        # from policy-rc.d tells package scripts not to start services.
+        - name: Install the exact versions without starting services
+          ansible.builtin.apt:
+            name: "{{ pinned_packages_requests }}"
+            state: present
+            install_recommends: false
+            allow_downgrade: false
+            allow_change_held_packages: "{{ pinned_packages_upgrades | length > 0 }}"
+            fail_on_autoremove: true
+            policy_rc_d: 101
+          register: pinned_packages_installed
+          when: pinned_packages_requests | length > 0 and not ansible_check_mode
+
+        # In check mode the apt module still runs `apt-get update` when the package
+        # lists are missing or damaged. This asks apt-get the same and only reads. The
+        # pins that stay at their version have no new hold here, so they are part of the
+        # request. apt compares text, so each gets the version as the guest writes it.
+        - name: Simulate the install in check mode
+          ansible.builtin.command:  # noqa: command-instead-of-module
+            argv: >-
+              {{ ['apt-get', '--simulate', '--yes', '--no-remove', '--no-install-recommends',
+                  '-o', 'Dir::Cache::pkgcache=', '-o', 'Dir::Cache::srcpkgcache=', '-o', 'Dir::Log=/dev/null',
+                  '-o', 'DPkg::Lock::Timeout=60']
+                 + (['--allow-change-held-packages'] if pinned_packages_upgrades | length > 0 else [])
+                 + ['install'] + pinned_packages_requests + pinned_packages_kept }}
+            expand_argument_vars: false
+          vars:
+            pinned_packages_equal: >-
+              {{ pinned_packages_comparisons.results | selectattr('stdout_lines.0', 'eq', 'equal') | list }}
+            pinned_packages_kept: >-
+              {{ pinned_packages_equal | map(attribute='item.key')
+                 | zip(pinned_packages_equal | map(attribute='stdout_lines.2')) | map('join', '=') | list }}
+          register: pinned_packages_simulation
+          changed_when: true
+          check_mode: false
+          when: pinned_packages_requests | length > 0 and ansible_check_mode
+
+        - name: Give callers the predicted result in check mode
+          ansible.builtin.set_fact:
+            pinned_packages_installed: "{{ pinned_packages_simulation }}"
+          when: ansible_check_mode
+
+      # An upgrade can drop the hold, and an install can fail half way. Whatever
+      # happened, hold each pin the guest has now, also when another one cannot be
+      # read. A package that is not there has nothing to hold, and in check mode it
+      # is not there yet.
+      always:
+        - name: Hold what is on the guest now
+          block:
+            - name: Compare the guest with the pins after the install
+              ansible.builtin.import_tasks: compare.yml
+
+          always:
+            - name: Hold the pinned packages
+              ansible.builtin.dpkg_selections:
+                name: "{{ item.stdout_lines[1] }}"
+                selection: hold
+              loop: "{{ pinned_packages_comparisons.results }}"
+              loop_control:
+                label: "{{ item.item.key }}"
+              when: item.stdout_lines | default([]) | length > 1
+
+    # The apt module can report success without the package, for example when
+    # another one that is installed provides its name.
+    - name: Require every package at its pin after the install
+      ansible.builtin.assert:
+        that: item.stdout_lines[0] == 'equal'
+        fail_msg: >-
+          apt reported success, but {{ item.item.key }} is not installed at {{ item.item.value }}:
+          the comparison with the guest says {{ item.stdout_lines[0] }}.
+        quiet: true
+      loop: "{{ pinned_packages_comparisons.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+      when: not ansible_check_mode
+
+    - name: Stop units that the install started
+      ansible.builtin.import_tasks: stop.yml
+      when: pinned_packages_to_install | length > 0 and not ansible_check_mode
+
+  # A unit can start another one with it, so the stop comes after the start, and
+  # it does not depend on whether every start worked.
+  rescue:
+    - name: Put the units back after the failure
+      block:
+        - name: Read the units after the failure
+          ansible.builtin.import_tasks: units.yml
+
+        - name: Report masked units after the failure
+          ansible.builtin.debug:
+            msg: >-
+              {{ item.item.name }} is masked, so it is never started or restarted. It was
+              {{ pinned_packages_unit_states[item.item.name] }} before the install and is {{ item.stdout_lines[0] }} now.
+              The next run takes the state it finds as the state before.
+          loop: "{{ pinned_packages_units.results }}"
+          loop_control:
+            label: "{{ item.item.name }}"
+          when: item.stdout_lines[2] == 'masked'
+
+        - name: Start units that were active before the failed install
+          ansible.builtin.systemd_service:
+            name: "{{ item.item.name }}"
+            state: started
+          timeout: 180
+          loop: "{{ pinned_packages_units.results }}"
+          loop_control:
+            label: "{{ item.item.name }}"
+          when:
+            - pinned_packages_unit_states[item.item.name] == 'active'
+            - item.stdout_lines[0] in ['inactive', 'failed']
+            - item.stdout_lines[2] != 'masked'
+
+      always:
+        - name: Stop what the failed install started, and fail the run
+          block:
+            - name: Stop units that the failed install started
+              ansible.builtin.import_tasks: stop.yml
+
+          always:
+            - name: Fail the run after the units were put back
+              ansible.builtin.fail:
+                msg: "{{ ansible_failed_task.name }}: {{ ansible_failed_result.msg | default('failed, see above') }}"

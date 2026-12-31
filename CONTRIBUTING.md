@@ -63,7 +63,7 @@ prefix. A host virtual environment bind-mounted into a different-platform contai
 but be unusable.
 
 The checks cover whitespace, lock consistency, Markdown/links, YAML/schemas, workflows,
-publication safety, secret history, Python dependency vulnerabilities, the optional stop hook, modules, the role, inventory
+publication safety, secret history, Python dependency vulnerabilities, the optional stop hook, modules, the roles, inventory
 composition and the consumer example. File checks use the Git index rather than walking caches
 or scratch files, so a local run checks exactly what a CI checkout holds. The whitespace task
 checks committed `HEAD`; also run `git diff --check` and `git diff --cached --check` while
