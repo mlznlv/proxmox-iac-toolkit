@@ -39,3 +39,4 @@ Architecture Decision Records document durable, cross-cutting decisions that aff
 | [0020](0020-exact-package-pins-role.md) | Offer exact, held package pins as a small Ansible role | Accepted |
 | [0021](0021-release-versions-and-preparation.md) | Derive release versions by rule and prepare releases locally | Accepted |
 | [0022](0022-encrypted-backup-role.md) | Offer encrypted backups outside the host as an Ansible role | Proposed |
+| [0023](0023-vm-template-preparation-ownership.md) | Leave the preparation of VM templates with the consumer | Proposed |
